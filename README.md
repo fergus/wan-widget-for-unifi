@@ -167,8 +167,9 @@ a problem.
 ### Privacy
 
 The widget talks to your gateway and, for the public IP, to `https://api.ipify.org`
-every 5 minutes. You can change the lookup address or turn it off in Settings. Nothing
-else leaves your network.
+every 5 minutes. You can change the lookup address or turn it off in Settings. It also
+checks GitHub for app updates. Nothing else leaves your network. See
+[PRIVACY.md](PRIVACY.md) for what is stored and how to remove it.
 
 ## Omarchy bar plugin
 
