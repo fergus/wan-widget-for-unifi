@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WAN Widget for UniFi: your WAN, read off the gateway</title>
+  <meta name="description" content="A desktop widget and Omarchy bar plugin that shows your UniFi gateway’s throughput, billing-month data, public IP and latency from its local API.">
+  <meta property="og:title" content="WAN Widget for UniFi">
+  <meta property="og:description" content="Live throughput, monthly data, public IP and latency, from your UniFi gateway.">
+  <meta property="og:image" content="images/widget-dark.png">
+  <link rel="icon" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="mast">
+    <div class="container mast__row">
+      <nav class="mast__side" aria-label="Page">
+        <a href="#readings">Readings</a>
+        <a href="#platforms">Platforms</a>
+      </nav>
+      <a class="wordmark" href="./" aria-label="WAN Widget for UniFi, home">
+        <img src="images/icon.png" alt="" width="28" height="28">
+        <span>WAN Widget for UniFi</span>
+      </a>
+      <nav class="mast__side mast__side--end" aria-label="Project">
+        <a href="https://github.com/fergus/wan-widget-for-unifi">Source</a>
+        <a href="https://github.com/fergus/wan-widget-for-unifi/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero__col">
+        <h1>Read your WAN straight off the gateway.</h1>
+        <p class="lead">Live throughput, monthly data, public IP and latency, from your UniFi gateway.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="https://github.com/fergus/wan-widget-for-unifi/releases/latest">Download for Windows</a>
+          <a class="btn" href="#platforms">Add to Omarchy</a>
+        </div>
+        <figure class="demo">
+          <div class="demo__frame"><iframe src="demo/?view=24h&amp;theme=dark" title="The widget, running live on sample data" width="360" height="206"></iframe></div>
+          <figcaption>The real widget, running on sample data. Hover the graph.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="readings" class="readings">
+      <div class="container">
+        <h2>Six readings, one small card.</h2>
+        <div class="bento">
+          <figure class="tile tile--lead">
+            <img src="images/widget-dark.png" width="720" height="412" alt="The widget: download 8.0 Mbit/s and upload 2.1 Mbit/s over the last 5 minutes, 463.0 GB used this month, 1d 5h uptime, a public IP with a CGNAT badge and 11 ms latency">
+            <figcaption>Floats over your windows or pins to the desktop, and lives in the tray.</figcaption>
+          </figure>
+
+          <article class="tile">
+            <h3>Billing month</h3>
+            <p class="reading-m measured">463.0 GB</p>
+            <p>Resets on your ISP’s day, at midnight in the gateway’s timezone.</p>
+          </article>
+
+          <article class="tile">
+            <h3>Public IP and CGNAT</h3>
+            <dl class="pairs">
+              <div><dt>Public</dt><dd class="measured">203.0.113.7</dd></div>
+              <div><dt>Gateway WAN</dt><dd class="measured">100.64.10.20 <span class="chip">CGNAT</span></dd></div>
+            </dl>
+            <p>Flagged when your ISP puts you behind a shared address.</p>
+          </article>
+
+          <article class="tile">
+            <h3>Latency and uptime</h3>
+            <table class="mini">
+              <caption class="visually-hidden">Latency to each monitor target, availability and WAN uptime</caption>
+              <tbody>
+                <tr><th scope="row">Microsoft</th><td class="measured">10&nbsp;ms</td></tr>
+                <tr><th scope="row">Google</th><td class="measured">12&nbsp;ms</td></tr>
+                <tr><th scope="row">Cloudflare</th><td class="measured">7&nbsp;ms</td></tr>
+                <tr><th scope="row">Available, 24&nbsp;h</th><td class="measured">99.72%</td></tr>
+                <tr><th scope="row">WAN up for</th><td class="measured">1d 5h</td></tr>
+              </tbody>
+            </table>
+          </article>
+
+          <article class="tile">
+            <h3>Notifications</h3>
+            <ul class="trail">
+              <li>Internet down, and back with how long</li>
+              <li>Public IP changed</li>
+              <li>Gateway stopped answering</li>
+              <li>New version out</li>
+            </ul>
+          </article>
+
+          <figure class="tile tile--away">
+            <img src="images/widget-away.png" width="720" height="454" alt="The widget dimmed, with Away in place of the rates and a banner reading Away from your home network. Paused. Click to check again">
+            <figcaption>Away from home it pauses, then picks up when you’re back.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="windows">
+      <div class="container">
+        <div class="windows__head">
+          <h2>One burst, four windows.</h2>
+          <p class="lead">A 30-second download at 120&nbsp;Mbit/s, on an otherwise idle line.</p>
+        </div>
+        <div class="switch" data-switch>
+          <div class="seg" role="tablist" aria-label="Graph window">
+            <button type="button" role="tab" id="w-5m" aria-controls="p-5m" aria-selected="true">5m</button>
+            <button type="button" role="tab" id="w-1h" aria-controls="p-1h" aria-selected="false" tabindex="-1">1h</button>
+            <button type="button" role="tab" id="w-24h" aria-controls="p-24h" aria-selected="false" tabindex="-1">24h</button>
+            <button type="button" role="tab" id="w-7d" aria-controls="p-7d" aria-selected="false" tabindex="-1">7d</button>
+          </div>
+          <div class="panel" role="tabpanel" id="p-5m" aria-labelledby="w-5m">
+            <p class="reading measured">120&nbsp;Mbit/s</p>
+            <p>The gateway’s current rate, read every 2 seconds. Bursts show at full height.</p>
+          </div>
+          <div class="panel" role="tabpanel" id="p-1h" aria-labelledby="w-1h">
+            <p class="reading measured">120&nbsp;Mbit/s</p>
+            <p>Live like 5m, covering the time since the widget started.</p>
+          </div>
+          <div class="panel" role="tabpanel" id="p-24h" aria-labelledby="w-24h">
+            <p class="struck measured"><s>120&nbsp;Mbit/s</s></p>
+            <p class="reading measured">12&nbsp;Mbit/s</p>
+            <p>5-minute averages from the gateway: 30 of 300 seconds.</p>
+          </div>
+          <div class="panel" role="tabpanel" id="p-7d" aria-labelledby="w-7d">
+            <p class="struck measured"><s>120&nbsp;Mbit/s</s></p>
+            <p class="reading measured">1&nbsp;Mbit/s</p>
+            <p>Hourly averages: 30 of 3,600 seconds. Nothing is missing; the month total counts every byte.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="network">
+      <div class="container">
+        <p class="statement">Your gateway, one IP lookup, and nothing else.</p>
+        <dl class="facts">
+          <div><dt>Talks to</dt><dd>Your gateway’s local API, and <span class="measured">api.ipify.org</span> every 5 minutes. Change the lookup or turn it off.</dd></div>
+          <div><dt>Keeps the key in</dt><dd>Windows Credential Manager. Never a settings file or a log.</dd></div>
+          <div><dt>Trusts</dt><dd>The certificate it saw first. A different one is refused until you say so.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="platforms" class="platforms">
+      <div class="container">
+        <h2>Where it runs, what it reads.</h2>
+        <table class="spec">
+          <thead>
+            <tr><th scope="col">Runs on</th><th scope="col">What you get</th><th scope="col">How</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Windows 11</th><td>The desktop card, tray menu and notifications</td><td><a href="https://github.com/fergus/wan-widget-for-unifi/releases/latest">Installer from Releases</a></td></tr>
+            <tr><th scope="row"><a href="https://omarchy.org/">Omarchy</a> (Linux)</th><td>A bar pill and popup in your theme’s colours</td><td><code class="measured">omarchy plugin add https://github.com/fergus/wan-widget-for-unifi.git --enable</code></td></tr>
+            <tr><th scope="row">UniFi OS consoles</th><td>Cloud Gateway, Dream Machine, Dream Router, Cloud Key. Tested on a UCG Ultra, Network 10.6</td><td>API key from Settings › Control Plane › Integrations</td></tr>
+            <tr><th scope="row">UniFi OS Server</th><td>The self-hosted UniFi OS, usually on <span class="measured">:11443</span></td><td>The same API key</td></tr>
+            <tr class="row--no"><th scope="row">Network Server</th><td>The legacy server on <span class="measured">:8443</span> has no API keys</td><td>Not supported</td></tr>
+          </tbody>
+        </table>
+        <p class="more">Setup, settings and troubleshooting are in <a href="https://github.com/fergus/wan-widget-for-unifi#readme">the guide on GitHub</a>.</p>
+      </div>
+    </section>
+
+    <section class="close">
+      <div class="container close__row">
+        <div class="close__text">
+          <h2>Put it on your desktop.</h2>
+          <p class="lead">Free and open source, under MIT or Apache-2.0.</p>
+          <div class="actions">
+            <a class="btn btn--primary" href="https://github.com/fergus/wan-widget-for-unifi/releases/latest">Download for Windows</a>
+          </div>
+        </div>
+        <figure class="close__shot">
+          <img src="images/widget-light.png" width="720" height="412" alt="The widget in the Windows light theme, with the same readings">
+          <figcaption>Follows your Windows light or dark theme.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="container">
+      <p class="foot__mark">WAN Widget for UniFi</p>
+      <ul class="foot__links">
+        <li><a href="https://github.com/fergus/wan-widget-for-unifi">Source</a></li>
+        <li><a href="https://github.com/fergus/wan-widget-for-unifi/releases">Releases</a></li>
+        <li><a href="https://github.com/fergus/wan-widget-for-unifi/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/fergus/wan-widget-for-unifi/issues">Report a problem</a></li>
+      </ul>
+      <p class="foot__legal">Not affiliated with or endorsed by Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.</p>
+      <p class="foot__legal">Built with the help of an AI coding assistant, with the author’s review and testing.</p>
+    </div>
+  </footer>
+
+  <script>
+    // The demo frame: show a focus ring while keyboard focus is inside the widget.
+    const demo = document.querySelector(".demo iframe");
+    const syncDemo = () => demo.classList.toggle("is-focused", document.activeElement === demo);
+    window.addEventListener("blur", () => setTimeout(syncDemo));
+    window.addEventListener("focus", syncDemo);
+    document.addEventListener("focusin", syncDemo);
+    document.addEventListener("focusout", () => setTimeout(syncDemo));
+
+    // Graph-window switcher. Without script every panel shows, in order.
+    for (const box of document.querySelectorAll("[data-switch]")) {
+      const tabs = [...box.querySelectorAll('[role="tab"]')];
+      const show = (tab, focus) => {
+        for (const t of tabs) {
+          const on = t === tab;
+          t.setAttribute("aria-selected", on);
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+        }
+        if (focus) tab.focus({ preventScroll: true });
+      };
+      tabs.forEach((t, i) => {
+        t.addEventListener("click", () => show(t));
+        t.addEventListener("keydown", (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (step) { e.preventDefault(); show(tabs[(i + step + tabs.length) % tabs.length], true); }
+          else if (e.key === "Home") { e.preventDefault(); show(tabs[0], true); }
+          else if (e.key === "End") { e.preventDefault(); show(tabs[tabs.length - 1], true); }
+        });
+      });
+      show(tabs[0]);
+    }
+  </script>
+</body>
+</html>
