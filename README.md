@@ -45,6 +45,18 @@ real dual-WAN hardware, so please
 [open an issue](https://github.com/fergus/wan-widget-for-unifi/issues/new?template=bug_report.yml)
 if it looks wrong.
 
+## Install
+
+With [winget](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```
+winget install fergus.WANWidgetForUniFi
+```
+
+Or download the `-setup.exe` installer from the
+[latest release](https://github.com/fergus/wan-widget-for-unifi/releases/latest).
+Either way, the widget updates itself from the tray menu (**Check for updates**).
+
 ## Setup
 
 1. In the UniFi Network app, open **Settings > Control Plane > Integrations** and
