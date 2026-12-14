@@ -30,7 +30,7 @@ You create the UniFi API key on your gateway and paste it into Settings. The wid
 
 ## Network destinations
 
-The widget connects to exactly three places:
+In normal running the widget connects to exactly three places:
 
 | Destination | Why | What it receives | Can you turn it off? |
 |---|---|---|---|
@@ -40,6 +40,19 @@ The widget connects to exactly three places:
 
 ipify and GitHub are third parties with their own privacy policies. The widget sends
 them no identifier, key or statistics, only the request itself.
+
+### Find gateway
+
+When you click Settings > Find gateway, and once when Settings opens before an API key
+is saved (first run), the widget also looks for a UniFi console on your local network.
+It sends one HTTPS request (`GET /api/system`) to each of up to
+three addresses: the `.1` address of your PC's own network, `192.168.1.1` and
+`192.168.0.1`. These may be devices other than your gateway, such as another router.
+
+The requests carry no API key or other data, accept any certificate since nothing
+secret is exchanged, and give up after 3 seconds. Any console that answers is listed
+for you to choose from; on first run a single answer is filled in as the gateway
+address. Nothing is saved until you save Settings.
 
 ## What is stored on your computer
 
