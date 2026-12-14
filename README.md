@@ -5,6 +5,8 @@
   <img src="docs/images/widget-light.png" width="360" alt="The widget: download 8.0 Mbit/s and upload 2.1 Mbit/s above the last 5 minutes of throughput, with the scale lines at 10 and 5 Mbit/s and buttons for 5m, 1h, 24h and 7d; below, 463.0 GB used this month, 1d 5h uptime, a public IP with a CGNAT badge and 11 ms latency">
 </picture>
 
+**[Website and live demo](https://fergus.github.io/wan-widget-for-unifi/)** · [Download for Windows](https://github.com/fergus/wan-widget-for-unifi/releases/latest) · [Omarchy bar plugin](#omarchy-bar-plugin)
+
 A small Windows 11 desktop widget that shows, from your UniFi gateway's local API:
 
 - a graph of WAN download and upload throughput: live for the last 5 minutes or hour,
