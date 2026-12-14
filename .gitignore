@@ -8,3 +8,4 @@ src-tauri/target/
 # Local Claude Code config (UI preview launcher)
 .claude/
 _site/
+site/.hallmark/
