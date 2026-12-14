@@ -125,6 +125,24 @@ Open log folder) records the result of each check. If nothing is offered, open
 `https://github.com/fergus/wan-widget-for-unifi/releases/latest/download/latest.json`
 and check the version and that the signature is present.
 
+### 9. Update winget
+
+The package is `fergus.WANWidgetForUniFi` in
+[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). Each release needs its
+own pull request there; winget does not follow GitHub releases on its own. With
+[wingetcreate](https://github.com/microsoft/winget-create):
+
+```powershell
+wingetcreate update fergus.WANWidgetForUniFi --version 0.3.0 `
+  --urls https://github.com/fergus/wan-widget-for-unifi/releases/download/v0.3.0/WAN.Widget.for.UniFi_0.3.0_x64-setup.exe `
+  --submit
+```
+
+Change the version in all three places. The pull request runs
+automated validation and then waits for a community moderator, which can take a few
+days. Until it merges, `winget upgrade` keeps offering the previous version; the
+widget's own updater is not affected.
+
 ## If a release is bad
 
 - **Before publishing:** delete the draft and the tag (`git push origin :refs/tags/v0.3.0`

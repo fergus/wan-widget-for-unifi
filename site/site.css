@@ -125,7 +125,7 @@ a:not([class]):active { color: var(--color-ink-2); }
 .spec thead th:nth-child(2) { width: 38%; }
 .spec tbody th { font-weight: 500; color: var(--color-ink); }
 .spec td { color: var(--color-muted); }
-.spec code { display: block; padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.spec code { display: block; margin-bottom: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .row--no th, .row--no td { color: var(--color-muted); }
 .more { margin-top: var(--space-xl); color: var(--color-muted); }
 
