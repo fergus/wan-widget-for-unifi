@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WAN Widget for UniFi: your internet connection, on your desktop</title>
+  <meta name="description" content="A small Windows 11 desktop widget for UniFi gateways: live WAN download and upload graph, data used this billing month, public IP with CGNAT detection, uptime and latency. Also an Omarchy bar plugin for Linux.">
+  <meta property="og:title" content="WAN Widget for UniFi">
+  <meta property="og:description" content="Live WAN throughput, monthly data use, public IP and latency from your UniFi gateway, on your Windows desktop or Omarchy bar.">
+  <meta property="og:image" content="images/widget-dark.png">
+  <link rel="icon" href="images/icon.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class="top">
+    <a class="brand" href="./"><img src="images/icon.png" alt="" width="28" height="28"> WAN Widget for UniFi</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#setup">Setup</a>
+      <a href="#omarchy">Omarchy</a>
+      <a href="https://github.com/fergus/wan-widget-for-unifi">GitHub</a>
+    </div>
+  </nav>
+
+  <main id="main">
+    <section class="hero">
+      <div class="pitch">
+        <p class="eyebrow">For UniFi gateways &middot; Windows 11 &middot; Omarchy</p>
+        <h1>Your internet connection, <span class="down">live</span> on your desktop.</h1>
+        <p class="lede">A small widget that reads your UniFi gateway's local API and shows WAN
+          throughput, data used this billing month, your public IP, uptime and latency.
+          No cloud account, no polling of anything but your own gateway.</p>
+        <div class="cta">
+          <a class="button primary" href="https://github.com/fergus/wan-widget-for-unifi/releases/latest">Download for Windows</a>
+          <a class="button" href="#omarchy">Install on Omarchy</a>
+        </div>
+        <p class="small">Free and open source, MIT or Apache-2.0. Version 0.3.0.</p>
+      </div>
+      <figure class="demo">
+        <iframe src="demo/?view=24h" title="Live demo of the widget, running on synthetic data" width="360" height="206" loading="lazy"></iframe>
+        <figcaption>This is the real widget, running in your browser on made-up data.
+          Hover the graph, or switch between 5m, 1h, 24h and 7d.</figcaption>
+      </figure>
+    </section>
+
+    <section id="features">
+      <h2>Everything about your WAN, at a glance</h2>
+      <div class="grid">
+        <article>
+          <h3><span class="dot down"></span>Throughput graph</h3>
+          <p>Download and upload, live for the last 5 minutes or hour, or the last 24 hours
+            and 7 days from the gateway's own history. Hover to read any point.</p>
+        </article>
+        <article>
+          <h3><span class="dot up"></span>Billing-month usage</h3>
+          <p>Data used since your ISP's month started, reset on your billing day at
+            midnight in the gateway's timezone. Hover for the download and upload split.</p>
+        </article>
+        <article>
+          <h3><span class="dot warn"></span>Public IP and CGNAT</h3>
+          <p>Your public address, with a CGNAT badge when it differs from the gateway's
+            WAN address, so you know whether port forwarding can work.</p>
+        </article>
+        <article>
+          <h3><span class="dot down"></span>Uptime and latency</h3>
+          <p>How long the WAN link has been up, and latency to Microsoft, Google and
+            Cloudflare as measured by the gateway, with 24-hour availability.</p>
+        </article>
+        <article>
+          <h3><span class="dot up"></span>Notifications</h3>
+          <p>Windows notifications when the internet drops and comes back, when your
+            public IP changes, or when the gateway stops answering. Each can be turned off.</p>
+        </article>
+        <article>
+          <h3><span class="dot warn"></span>Knows when you're away</h3>
+          <p>Take the laptop out and the widget says Away, dims and stops polling. It
+            picks up again by itself when you're back on your home network.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="shots">
+      <figure>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="images/widget-dark.png">
+          <img src="images/widget-light.png" width="360" alt="The widget showing download 8.0 Mbit/s and upload 2.1 Mbit/s over the last 5 minutes, 463.0 GB used this month, 1d 5h uptime, a public IP with a CGNAT badge and 11 ms latency">
+        </picture>
+        <figcaption>Sits on top of other windows or pins to the desktop, and follows your Windows light or dark theme.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/widget-away.png" width="360" alt="The widget dimmed, with Away in place of the rates and a banner reading Away from your home network. Paused. Click to check again">
+        <figcaption>Away from home, it pauses instead of filling up with errors.</figcaption>
+      </figure>
+    </section>
+
+    <section id="setup">
+      <h2>Set up in a couple of minutes</h2>
+      <ol class="steps">
+        <li><strong>Create an API key.</strong> In the UniFi Network app, open
+          <em>Settings &rsaquo; Control Plane &rsaquo; Integrations</em>.</li>
+        <li><strong>Start the widget.</strong> It looks for UniFi consoles on your network
+          and fills in the address. Paste the key and press <em>Test connection</em>.</li>
+        <li><strong>Set your billing day</strong> so the monthly figure resets when your
+          ISP's month does, then <em>Save</em>. Turn on <em>Start with Windows</em> if you like.</li>
+      </ol>
+      <div class="req">
+        <h3>Works with</h3>
+        <ul>
+          <li>UniFi OS consoles with the Network application: Cloud Gateway, Dream Machine,
+            Dream Router, Cloud Key and so on. Tested on a UCG Ultra with Network 10.6.</li>
+          <li>UniFi OS Server, the self-hosted UniFi OS (usually on port 11443).</li>
+          <li>Windows 11, which has WebView2 built in.</li>
+        </ul>
+        <p class="small">The older self-hosted UniFi Network Server (port 8443) has no API
+          keys, so it is not supported. Test connection tells you if that's what it found.</p>
+      </div>
+    </section>
+
+    <section id="omarchy" class="omarchy">
+      <div>
+        <h2>On Linux, it lives in your Omarchy bar</h2>
+        <p>On <a href="https://omarchy.org/">Omarchy</a> the same figures come as a bar
+          plugin that takes its colours and font from your theme: live rates in the bar,
+          and a popup with the graph, month usage, uptime, IP and per-target latency.</p>
+        <pre><code>omarchy plugin add https://github.com/fergus/wan-widget-for-unifi.git --enable</code></pre>
+        <p class="small">Needs <code>curl</code> and <code>openssl</code>. Click the bar pill and
+          paste your API key; it is stored readable only by you.</p>
+      </div>
+      <div class="pill" aria-hidden="true"><span class="down">&#8595;8.0M</span> <span class="up">&#8593;2.1M</span></div>
+    </section>
+
+    <section class="trust">
+      <h2>Stays on your network</h2>
+      <div class="grid two">
+        <article>
+          <h3>Private by design</h3>
+          <p>The widget talks to your gateway, and to <code>api.ipify.org</code> every 5
+            minutes for your public IP. You can change that lookup or turn it off. Nothing
+            else leaves your network.</p>
+        </article>
+        <article>
+          <h3>Careful with your key</h3>
+          <p>The API key goes in Windows Credential Manager, never a settings file or a log.
+            The gateway's certificate is pinned on first connection, and a different one is
+            refused until you say so.</p>
+        </article>
+        <article>
+          <h3>Accessible</h3>
+          <p>Screen readers hear every figure and its detail, the graph can be read with
+            the arrow keys, focus is always visible, and Windows contrast themes are honoured.</p>
+        </article>
+        <article>
+          <h3>Open source</h3>
+          <p>Rust and Tauri, dual licensed MIT or Apache-2.0. Bug reports, especially from
+            other consoles and dual-WAN setups, are welcome on
+            <a href="https://github.com/fergus/wan-widget-for-unifi/issues">GitHub</a>.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <p><a href="https://github.com/fergus/wan-widget-for-unifi">Source</a> &middot;
+      <a href="https://github.com/fergus/wan-widget-for-unifi/releases">Releases</a> &middot;
+      <a href="https://github.com/fergus/wan-widget-for-unifi/blob/main/CHANGELOG.md">Changelog</a> &middot;
+      <a href="https://github.com/fergus/wan-widget-for-unifi#readme">Documentation</a></p>
+    <p class="small">Not affiliated with or endorsed by Ubiquiti Inc. UniFi is a trademark of
+      Ubiquiti Inc. Built with the help of an AI coding assistant, with the author's review and testing.</p>
+  </footer>
+</body>
+</html>
