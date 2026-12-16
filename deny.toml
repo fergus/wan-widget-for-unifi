@@ -1,0 +1,21 @@
+# cargo-deny configuration, used by CI for both the root workspace and src-tauri.
+# Run locally with: cargo deny check advisories
+#   (and: cargo deny --manifest-path src-tauri/Cargo.toml check advisories)
+
+[graph]
+# The app ships for Windows only; the Omarchy plugin does not use Rust. Leaving out
+# other targets keeps Tauri's Linux GTK and D-Bus crates, which never ship, out of the check.
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+# Fail on any vulnerability, and on unmaintained or unsound crates anywhere in the tree,
+# except the ones listed below with a reason.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+  # chrono and chrono-tz: flagged unmaintained, no successor yet. Used only for date
+  # arithmetic on values we compute; revisit when a maintained fork or successor appears.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no replacement yet" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, no replacement yet" },
+]

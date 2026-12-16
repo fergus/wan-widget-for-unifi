@@ -30,6 +30,21 @@ jobs:
       - run: cargo clippy --all-targets
       - run: cargo test
 
+  advisories:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: [Cargo.toml, src-tauri/Cargo.toml]
+    steps:
+      - uses: actions/checkout@v7
+      # Fails on any RustSec advisory for a crate that ships; deny.toml lists exceptions.
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check advisories
+          manifest-path: ${{ matrix.manifest }}
+
   ui:
     name: UI
     runs-on: ubuntu-latest

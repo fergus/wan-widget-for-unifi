@@ -11,19 +11,25 @@ on:
 permissions:
   contents: write
 
+# This job holds the updater signing key, so every action is pinned to a commit
+# (Dependabot keeps the pins current) and no build cache from other runs is restored.
+# The tag name reaches scripts only through $env:TAG, never pasted into script text.
+env:
+  TAG: ${{ github.ref_name }}
+
 jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Check the tag matches the app version
         shell: pwsh
         run: |
           $version = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"' |
             Select-Object -First 1).Matches.Groups[1].Value
-          if ("v$version" -ne "${{ github.ref_name }}") {
-            Write-Error "Tag ${{ github.ref_name }} does not match src-tauri/Cargo.toml version $version"
+          if ("v$version" -ne $env:TAG) {
+            Write-Error "Tag $env:TAG does not match src-tauri/Cargo.toml version $version"
             exit 1
           }
 
@@ -32,7 +38,7 @@ jobs:
       - name: Read the changelog entry for this version
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = $env:TAG.TrimStart('v')
           $text = Get-Content CHANGELOG.md -Raw
           $pattern = '(?ms)^## ' + [regex]::Escape($version) + ' - \d{4}-\d{2}-\d{2}[ \t]*\r?\n(?<body>.*?)(?=^## |\z)'
           $m = [regex]::Match($text, $pattern)
@@ -60,15 +66,14 @@ jobs:
             exit 1
           }
 
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          workspaces: src-tauri
-      - uses: actions/setup-node@v7
+          toolchain: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
-      - uses: tauri-apps/tauri-action@action-v1.0.0
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

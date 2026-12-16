@@ -9,6 +9,12 @@ All notable changes to WAN Widget for UniFi. Versions follow
   graph in the Omarchy theme: live rates in the bar, and a popup with the 5m, 1h, 24h
   and 7d graph, month usage, uptime, IP and per-target latency. Paste the API key into
   the popup. See "Omarchy bar plugin" in the README.
+- Security: the widget no longer follows redirects from the gateway, so the API key
+  cannot be forwarded to another address. The pinned gateway certificate is saved in
+  a way that a crash cannot corrupt. Updated TLS certificate checks (rustls-webpki,
+  webpki-roots) and serde_json, url and other crates for published advisories.
+- Security (Omarchy): the plugin refuses a gateway address that is not https, and the
+  public IP lookup only uses https.
 
 ## 0.3.0 - 2026-10-22
 

@@ -124,6 +124,7 @@ Panel {
   function noteFailure(code, message) {
     if (code === 10) problem = "No API key. Paste it below (saved to " + keyFile + ")"
     else if (code === 11) problem = "Cannot read the gateway certificate at " + gatewayUrl
+    else if (code === 13) problem = "Gateway address must start with https:// (now " + gatewayUrl + ")"
     else if (code === 60 || code === 90) problem = "Gateway certificate changed. Run: " + fetchScript + " forget"
     else problem = message !== "" ? message : "Gateway unreachable"
   }
@@ -145,7 +146,7 @@ Panel {
   }
   function pollIp() {
     if (ipLookupUrl === "") { publicIp = ""; return }
-    ipProc.command = ["curl", "--silent", "--max-time", "8", ipLookupUrl]
+    ipProc.command = ["curl", "--silent", "--max-time", "8", "--proto", "=https", "--", ipLookupUrl]
     if (!ipProc.running) ipProc.running = true
   }
 
