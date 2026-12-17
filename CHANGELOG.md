@@ -12,7 +12,8 @@ All notable changes to WAN Widget for UniFi. Versions follow
 - Security: the widget no longer follows redirects from the gateway, so the API key
   cannot be forwarded to another address. The pinned gateway certificate is saved in
   a way that a crash cannot corrupt. Updated TLS certificate checks (rustls-webpki,
-  webpki-roots) and serde_json, url and other crates for published advisories.
+  webpki-roots) and serde_json, url and other crates for published advisories, and
+  replaced yanked serde and pin-project-lite releases.
 - Security (Omarchy): the plugin refuses a gateway address that is not https, and the
   public IP lookup only uses https.
 
