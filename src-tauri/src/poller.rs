@@ -138,8 +138,13 @@ impl Latest {
 /// Gateway client. With accept_invalid_certs the gateway's self-signed certificate is
 /// checked against the pin in pin_path instead of the public CA roots. `record` saves the
 /// pin for a host seen for the first time; Test connection passes false.
+///
+/// Redirects are not followed: reqwest keeps custom headers such as X-API-KEY on a
+/// redirect to another host (or to plain http), and the UniFi API never redirects.
 fn client(s: &Settings, pin_path: &Path, record: bool) -> Result<reqwest::Client, String> {
-    let builder = reqwest::Client::builder().timeout(Duration::from_secs(8));
+    let builder = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::none());
     let builder = if s.accept_invalid_certs {
         let tls = pin::tls_config(pin_path.to_path_buf(), record).map_err(|e| e.to_string())?;
         builder.use_preconfigured_tls(tls)

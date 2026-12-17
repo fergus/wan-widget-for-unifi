@@ -97,12 +97,21 @@ fn read_pins(path: &Path) -> Stored {
         .unwrap_or_default()
 }
 
+/// Writes to a temporary file and renames it over the old one, so a crash or full disk
+/// can never leave a truncated file, which would read as "no pins" and re-trust on
+/// first use.
 fn write_pins(path: &Path, stored: &Stored) {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    if let Ok(json) = serde_json::to_string_pretty(stored) {
-        let _ = fs::write(path, json);
+    let Ok(json) = serde_json::to_string_pretty(stored) else {
+        return;
+    };
+    let tmp = path.with_extension("json.tmp");
+    let result = fs::write(&tmp, json).and_then(|()| fs::rename(&tmp, path));
+    if let Err(e) = result {
+        log::warn!("could not save the gateway certificate pin: {e}");
+        let _ = fs::remove_file(&tmp);
     }
 }
 

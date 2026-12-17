@@ -6,6 +6,8 @@
 #   wan-fetch forget                      # drop the pinned certificate
 #   wan-fetch setkey                      # save the API key read from stdin
 #
+# Exit codes: 10 no API key, 11 certificate unreadable, 13 gateway URL not https.
+#
 # The API key is read from $WAN_WIDGET_KEY_FILE (default
 # ~/.config/wan-widget-for-unifi/api-key) and handed to curl on stdin, so it never
 # appears in a process list. UniFi gateways use a self-signed certificate: the first
@@ -34,6 +36,9 @@ method=${1:?method}
 gateway=${2:?gateway url}
 path=${3:?path}
 body=${4:-}
+
+# The key must never travel in cleartext; --pinnedpubkey does nothing over plain http.
+[[ $gateway == https://* ]] || { echo "gateway URL must start with https://" >&2; exit 13; }
 
 [[ -r $key_file ]] || { echo "no API key at $key_file" >&2; exit 10; }
 key=$(tr -d '[:space:]' < "$key_file")
