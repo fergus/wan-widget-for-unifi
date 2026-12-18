@@ -3,7 +3,7 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.0 - 2026-12-18
 
 - Omarchy: a bar plugin for Linux (Omarchy / Quickshell) with the same figures and
   graph in the Omarchy theme: live rates in the bar, and a popup with the 5m, 1h, 24h
