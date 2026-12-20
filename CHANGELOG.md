@@ -16,6 +16,9 @@ All notable changes to WAN Widget for UniFi. Versions follow
   replaced yanked serde and pin-project-lite releases.
 - Security (Omarchy): the plugin refuses a gateway address that is not https, and the
   public IP lookup only uses https.
+- Omarchy: the pinned certificate is kept per gateway address, so changing the address
+  no longer reports "Gateway certificate changed". An existing pin still applies until
+  a gateway matches it; run `wan-fetch forget` if you moved to a new gateway.
 
 ## 0.3.0 - 2026-10-22
 

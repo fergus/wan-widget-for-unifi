@@ -229,9 +229,10 @@ plugin settings); they apply on save.
 
 ### Certificate and troubleshooting
 
-Like the Windows app, the plugin pins the gateway's certificate on first connection
-(`~/.local/state/wan-widget-for-unifi/pin`) and refuses a different one later. If you
-replace the certificate, forget the pin:
+Like the Windows app, the plugin pins each gateway's certificate on first connection
+(one file per address in `~/.local/state/wan-widget-for-unifi/pins/`) and refuses a
+different one later. Changing the gateway address pins the new gateway. If you replace
+the certificate, forget the pins:
 
 ```bash
 ~/.config/omarchy/plugins/io.github.fergus.wan-widget-for-unifi/omarchy/wan-fetch forget
