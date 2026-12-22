@@ -191,6 +191,10 @@ On [Omarchy](https://omarchy.org/) (Linux) the same figures are available as a b
 plugin that takes its colours and font from your theme. It is separate from the Windows
 app and shares only the gateway API notes in [docs/DESIGN.md](docs/DESIGN.md).
 
+<p align="center">
+  <img src="docs/images/omarchy-popup.png" width="365" alt="The Omarchy bar with the pill reading down 4.9M and up 1.1M, and its popup below: download 4.9 Mbit/s and upload 1.1 Mbit/s over the last 5 minutes, with buttons for 5m, 1h, 24h and 7d; 338.6 GB used this month, 1d 5h uptime with the gateway up 37 days, IP 203.0.113.7 from ExampleISP, and 11 ms latency with Microsoft, Google and Cloudflare at 10, 12 and 7 ms and 99.72% up">
+</p>
+
 - **Bar pill:** live download and upload, e.g. `↓8.0M ↑2.1M`. It dims when the gateway
   has not answered for 15 seconds, and shows an icon only on a vertical bar. Middle-click
   refreshes.
@@ -225,9 +229,10 @@ plugin settings); they apply on save.
 
 ### Certificate and troubleshooting
 
-Like the Windows app, the plugin pins the gateway's certificate on first connection
-(`~/.local/state/wan-widget-for-unifi/pin`) and refuses a different one later. If you
-replace the certificate, forget the pin:
+Like the Windows app, the plugin pins each gateway's certificate on first connection
+(one file per address in `~/.local/state/wan-widget-for-unifi/pins/`) and refuses a
+different one later. Changing the gateway address pins the new gateway. If you replace
+the certificate, forget the pins:
 
 ```bash
 ~/.config/omarchy/plugins/io.github.fergus.wan-widget-for-unifi/omarchy/wan-fetch forget

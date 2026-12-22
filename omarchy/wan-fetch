@@ -3,7 +3,7 @@
 #
 #   wan-fetch GET  <gateway-url> <path>
 #   wan-fetch POST <gateway-url> <path> <json-body>
-#   wan-fetch forget                      # drop the pinned certificate
+#   wan-fetch forget                      # drop every pinned certificate
 #   wan-fetch setkey                      # save the API key read from stdin
 #
 # Exit codes: 10 no API key, 11 certificate unreadable, 13 gateway URL not https.
@@ -11,16 +11,20 @@
 # The API key is read from $WAN_WIDGET_KEY_FILE (default
 # ~/.config/wan-widget-for-unifi/api-key) and handed to curl on stdin, so it never
 # appears in a process list. UniFi gateways use a self-signed certificate: the first
-# connection pins its public key (trust on first use) and later ones must match it.
+# connection to each host and port pins its public key (trust on first use), and later
+# ones to it must match. Pins are kept per host, so changing the gateway address pins
+# the new gateway instead of refusing it.
 set -euo pipefail
 
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/wan-widget-for-unifi"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/wan-widget-for-unifi"
 key_file="${WAN_WIDGET_KEY_FILE:-$conf/api-key}"
-pin_file="$state/pin"
+pin_dir="$state/pins"
+# Before 0.4.0 a single pin was kept for whatever host came first.
+legacy_pin="$state/pin"
 
 if [[ ${1:-} == forget ]]; then
-  rm -f "$pin_file"
+  rm -rf "$pin_dir" "$legacy_pin"
   exit 0
 fi
 
@@ -47,16 +51,35 @@ key=$(tr -d '[:space:]' < "$key_file")
 gateway=${gateway%/}
 hostport=${gateway#*://}
 hostport=${hostport%%/*}
-[[ $hostport == *:* ]] || hostport="$hostport:443"
+# Add the default port, also to a bracketed IPv6 address such as [fd00::1].
+[[ $hostport == *:* && $hostport != *] ]] || hostport="$hostport:443"
+hostport=${hostport,,}
+host=${hostport%:*}
+host=${host#[}
+host=${host%]}
+[[ $hostport =~ ^[][a-z0-9.:_-]+$ ]] || { echo "unusable gateway address: $gateway" >&2; exit 13; }
+pin_file="$pin_dir/$hostport"
 
 if [[ ! -s $pin_file ]]; then
-  mkdir -p "$state"
-  pin=$(openssl s_client -connect "$hostport" -servername "${hostport%:*}" </dev/null 2>/dev/null \
+  pin=$(openssl s_client -connect "$hostport" -servername "$host" </dev/null 2>/dev/null \
     | openssl x509 -pubkey -noout \
     | openssl pkey -pubin -outform der \
     | openssl dgst -sha256 -binary | base64)
   [[ -n $pin ]] || { echo "could not read the gateway certificate" >&2; exit 11; }
-  echo "sha256//$pin" > "$pin_file"
+  pin="sha256//$pin"
+  # An older single pin holds for every host until one matches it, as in the
+  # Windows app, so an upgrade never silently re-trusts a changed certificate.
+  if [[ -s $legacy_pin ]]; then
+    if [[ $(<"$legacy_pin") != "$pin" ]]; then
+      echo "SSL: public key does not match pinned public key" >&2
+      exit 90
+    fi
+    rm -f "$legacy_pin"
+  fi
+  mkdir -p "$pin_dir"
+  tmp=$(mktemp "$pin_dir/.pin.XXXXXX")
+  echo "$pin" > "$tmp"
+  mv -f "$tmp" "$pin_file"
 fi
 
 args=(--silent --show-error --max-time 10 --insecure --pinnedpubkey "$(<"$pin_file")" -X "$method")

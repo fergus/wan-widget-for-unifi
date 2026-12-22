@@ -3,7 +3,7 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.0 - 2026-12-18
 
 - Omarchy: a bar plugin for Linux (Omarchy / Quickshell) with the same figures and
   graph in the Omarchy theme: live rates in the bar, and a popup with the 5m, 1h, 24h
@@ -16,6 +16,9 @@ All notable changes to WAN Widget for UniFi. Versions follow
   replaced yanked serde and pin-project-lite releases.
 - Security (Omarchy): the plugin refuses a gateway address that is not https, and the
   public IP lookup only uses https.
+- Omarchy: the pinned certificate is kept per gateway address, so changing the address
+  no longer reports "Gateway certificate changed". An existing pin still applies until
+  a gateway matches it; run `wan-fetch forget` if you moved to a new gateway.
 
 ## 0.3.0 - 2026-10-22
 
