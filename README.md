@@ -33,6 +33,8 @@ On Linux with [Omarchy](https://omarchy.org/), the same figures are available as
 - A UniFi API key, from either:
   - a UniFi OS console with the Network application (Cloud Gateway, Dream Machine, Dream
     Router, Cloud Key and so on). Tested on a UCG Ultra with Network 10.6.
+    On Network 11 the 24h and 7d graphs and the month's usage need a key from an admin
+    with full access to Network.
   - UniFi OS Server, the self-hosted version of UniFi OS (usually `https://host:11443`).
 
 The older self-hosted **UniFi Network Server** (the one on port 8443) is not supported:
@@ -98,7 +100,8 @@ in different ways, so the same burst of traffic peaks at a different height in e
 
 | Window | Each point on the line | Peaks |
 |---|---|---|
-| 5m, 1h | The gateway's current rate, read every 2 seconds while the widget runs | Highest. Short bursts show at close to their real speed |
+| 5m | The gateway's current rate, read every 2 seconds while the widget runs | Highest. Short bursts show at close to their real speed |
+| 1h | The same live rate. Where the widget was not running, the gateway's 5-minute averages | Highest where live, lower where averaged |
 | 24h | The average over 5 minutes, from the gateway's own history | Lower. A burst is spread over its 5 minutes |
 | 7d | The average over an hour, from the gateway's own history | Lowest. A burst is spread over its hour |
 
@@ -109,8 +112,7 @@ keeps averages for the longer periods. On a real day the gap is smaller but stil
 on a UCG Ultra, the busiest 5 minutes averaged 124 Mbit/s and the busiest hour 63 Mbit/s.
 
 The scale fits each window's own highest point, so read the labels rather than
-comparing line heights between windows. The 1h window only covers the time since the
-widget started. The month's data total is unaffected: it counts every byte, whichever
+comparing line heights between windows. The month's data total is unaffected: it counts every byte, whichever
 window you look at.
 
 The tray menu (left-click the icon to show or hide the widget) has Click-through, Pin
@@ -173,6 +175,7 @@ go Away. It keeps retrying, backing off to once a minute, and recovers by itself
 | "The gateway's certificate has changed" | The gateway regenerated its certificate. If you expected that, press **Forget pinned certificate** in Settings |
 | "No recent data" | The widget has not heard from the gateway for 15 seconds. It dims and recovers on its own |
 | "History unavailable" on 24h or 7d | The gateway could not be asked for its history, for example while Away. The 5m and 1h windows keep working |
+| "The API key is not allowed to read it" on 24h or 7d, or the month shows `-` | Network 11 only gives history to admins with full access to Network. Create the key from such an account |
 | Uptime or Latency shows `-` | The gateway did not report it. Older Network versions may not; check for an update |
 
 Settings has **Test connection** and **Open log folder**; attach the log when reporting

@@ -81,6 +81,10 @@ pub fn send(e: &reqwest::Error, peer: Peer) -> String {
     format!("Lost the connection to {}", peer.name())
 }
 
+/// Network 11 only gives its statistics to accounts with full access to Network.
+pub const HISTORY_NOT_ALLOWED: &str =
+    "The API key is not allowed to read it. Use a key from an admin with full access to Network";
+
 /// An HTTP reply that is not a success. `body` tells apart the gateway's 401s: an
 /// unknown site answers 401 with `api.err.NoSiteContext`, a bad key answers 401 without.
 pub fn status(code: StatusCode, peer: Peer, body: &str) -> String {

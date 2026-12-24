@@ -237,6 +237,65 @@ async fn fetch_report(
     unifi::parse_daily_report(&text).map_err(|e| errors::parse(&e))
 }
 
+/// WAN traffic from the Network 11 statistics engine. Network 10 and older answer 404.
+async fn fetch_series(
+    c: &reqwest::Client,
+    s: &Settings,
+    key: &str,
+    period: unifi::Period,
+    from_ms: Option<i64>,
+    end_ms: i64,
+) -> Result<Vec<unifi::DayBucket>, Failure> {
+    let sites = get_text(c, &unifi::sites_url(&s.gateway_url), Some(key)).await?;
+    let id = unifi::parse_site_id(&sites, &s.site)
+        .map_err(|e| Failure::other(errors::parse(&e)))?
+        .ok_or_else(|| Failure::other("The API key cannot see this site's history".into()))?;
+    let resp = c
+        .get(unifi::stats_series_url(&s.gateway_url, &id, period, end_ms))
+        .header("X-API-KEY", key)
+        .send()
+        .await
+        .map_err(|e| errors::send_failure(&e, Peer::Gateway))?;
+    let code = resp.status();
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| errors::send_failure(&e, Peer::Gateway))?;
+    match code.as_u16() {
+        404 => Ok(vec![]),
+        // The key itself works, or the sites request would have failed.
+        403 => Err(Failure::other(errors::HISTORY_NOT_ALLOWED.into())),
+        _ if !code.is_success() => Err(Failure::other(errors::status(code, Peer::Gateway, &text))),
+        _ => unifi::parse_stats_series(&text, &id, from_ms)
+            .map_err(|e| Failure::other(errors::parse(&e))),
+    }
+}
+
+/// WAN traffic from Network 11, falling back to the Network 10 report at `report_url`
+/// when that gives no rows. If neither has any, the result is Network 11's: its reason
+/// for refusing, or empty.
+async fn fetch_buckets(
+    c: &reqwest::Client,
+    s: &Settings,
+    key: &str,
+    (period, from_ms): (unifi::Period, Option<i64>),
+    report_url: String,
+    (start_ms, end_ms): (i64, i64),
+) -> Result<Vec<unifi::DayBucket>, String> {
+    let series = fetch_series(c, s, key, period, from_ms, end_ms).await;
+    match &series {
+        Ok(b) if !b.is_empty() => return series.map_err(String::from),
+        // No answer at all: the report would only wait for a second timeout.
+        Err(e) if e.unreachable => return series.map_err(String::from),
+        _ => {}
+    }
+    let report = fetch_report(c, report_url, key, start_ms, end_ms).await?;
+    if report.is_empty() {
+        return series.map_err(String::from);
+    }
+    Ok(report)
+}
+
 async fn fetch_monthly(
     c: &reqwest::Client,
     s: &Settings,
@@ -245,15 +304,20 @@ async fn fetch_monthly(
 ) -> Result<Monthly, String> {
     let now = Utc::now();
     let start = usage::cycle_start(now, s.billing_day, tz);
-    let url = unifi::daily_report_url(&s.gateway_url, &s.site);
-    let buckets = fetch_report(
+    let (start_ms, now_ms) = (start.timestamp_millis(), now.timestamp_millis());
+    let buckets = fetch_buckets(
         c,
-        url,
+        s,
         key,
-        start.timestamp_millis(),
-        now.timestamp_millis(),
+        (usage::cycle_period(now, start), Some(start_ms)),
+        unifi::daily_report_url(&s.gateway_url, &s.site),
+        (start_ms, now_ms),
     )
     .await?;
+    // Nothing recorded is not the same as nothing used, so do not show 0.
+    if buckets.is_empty() {
+        return Err("the gateway has no usage history".into());
+    }
     let t = usage::monthly_totals(&buckets, start);
     Ok(Monthly {
         rx: t.rx_bytes,
@@ -288,7 +352,8 @@ pub async fn history(
     let c = client(&s, pin_path, false)?;
     let now = Utc::now().timestamp_millis();
     let url = unifi::history_report_url(&s.gateway_url, &s.site, scale);
-    let buckets = fetch_report(&c, url, &key, now - scale.span_s() * 1000, now).await?;
+    let span = (now - scale.span_s() * 1000, now);
+    let buckets = fetch_buckets(&c, &s, &key, (scale.period(), None), url, span).await?;
     Ok(widget_core::history::bucket_rates(&buckets, scale, now)
         .into_iter()
         .map(|p| HistoryPoint {
