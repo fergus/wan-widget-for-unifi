@@ -145,9 +145,9 @@ widget's own updater is not affected.
 
 ## If a release is bad
 
-- **Before publishing:** delete the draft and the tag (`git push origin :refs/tags/v0.3.0`
-  and `git tag -d v0.3.0`), fix on a branch and start again from step 2 with the same
-  version.
+- **Before publishing:** delete the draft, fix on a branch and start again from step 2
+  with the next patch version (0.3.1). The old tag stays: a repository rule blocks moving
+  or deleting `v*` tags.
 - **After publishing:** unpublish or delete the release so `latest` points back at the
   previous one, then ship a patch version (0.3.1) with the fix. Copies that already
   updated stay on the bad version until the patch lands, so do not reuse the tag.
