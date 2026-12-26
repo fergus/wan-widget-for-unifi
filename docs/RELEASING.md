@@ -9,7 +9,7 @@ wrong.
 | Step | By | What it does |
 |---|---|---|
 | `scripts/prepare-release.ps1` | You, locally | Bumps the version in `src-tauri/Cargo.toml` and `Cargo.lock`, dates the changelog heading, runs fmt, clippy and every test |
-| CI (`ci.yml`) | Pull requests and pushes to `main` | The same checks on Linux (widget-core, UI) and Windows (the app, with `--locked`) |
+| CI (`ci.yml`) | Pull requests, pushes to `main`, and weekly | The same checks on Linux (widget-core, UI) and Windows (the app), with `--locked`, plus a check for dependency advisories |
 | Release (`release.yml`) | Pushing a `v*` tag | Refuses a tag that differs from the app version, a missing changelog entry, or a missing signing key. Then builds the installer and the signed update, and opens a **draft** release with the changelog entry as its notes |
 
 Installed copies find updates through `latest.json` on the latest published release
@@ -145,9 +145,9 @@ widget's own updater is not affected.
 
 ## If a release is bad
 
-- **Before publishing:** delete the draft and the tag (`git push origin :refs/tags/v0.3.0`
-  and `git tag -d v0.3.0`), fix on a branch and start again from step 2 with the same
-  version.
+- **Before publishing:** delete the draft, fix on a branch and start again from step 2
+  with the next patch version (0.3.1). The old tag stays: a repository rule blocks moving
+  or deleting `v*` tags.
 - **After publishing:** unpublish or delete the release so `latest` points back at the
   previous one, then ship a patch version (0.3.1) with the fix. Copies that already
   updated stay on the bad version until the patch lands, so do not reuse the tag.
