@@ -3,7 +3,7 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.1 - 2026-12-26
 
 - Fixed on UniFi Network 11: the 24h and 7d graphs were empty and the month's usage
   showed 0, because Network 11 moved this history to a new place. Network 10 works as
