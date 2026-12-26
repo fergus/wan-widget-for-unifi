@@ -135,6 +135,14 @@ function isForbidden(body) {
   try { return JSON.parse(String(body || "")).errorCode === 403 } catch (e) { return false }
 }
 
+// Why a series reply without rows failed, or "" if the gateway just has no history.
+// Network 10 does not have the statistics engine and answers 404.
+function seriesProblem(body, status) {
+  if (isForbidden(body)) return "History needs a key from an admin with full access to Network"
+  if (status === 404 || (status === 200 && parseSeries(body, "", 0))) return ""
+  return "The gateway could not give its history (HTTP " + status + ")"
+}
+
 // Average rate per bucket, stamped at the bucket midpoint. The newest bucket is
 // still filling, so divide by the time it has covered (at least a minute).
 function bucketRates(buckets, bucketS, nowMs) {
@@ -252,7 +260,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     parseHealth: parseHealth, parseDevice: parseDevice, parseReport: parseReport,
     reportBody: reportBody, siteId: siteId, seriesPath: seriesPath,
-    cyclePeriod: cyclePeriod, parseSeries: parseSeries, isForbidden: isForbidden, bucketRates: bucketRates, fillGaps: fillGaps, cycleStart: cycleStart,
+    cyclePeriod: cyclePeriod, parseSeries: parseSeries, isForbidden: isForbidden, seriesProblem: seriesProblem, bucketRates: bucketRates, fillGaps: fillGaps, cycleStart: cycleStart,
     monthlyTotals: monthlyTotals, isCgnat: isCgnat, pushSample: pushSample,
     yScale: yScale, formatRate: formatRate, formatRateShort: formatRateShort,
     formatBytes: formatBytes, formatDuration: formatDuration,

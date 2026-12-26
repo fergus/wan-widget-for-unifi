@@ -69,6 +69,15 @@ test("parseSeries tells a refusal from an empty history", () => {
   assert.deepEqual(M.parseSeries("[]", SITE_ID, 0), []);
 });
 
+test("seriesProblem tells a failed request from an empty history", () => {
+  assert.equal(M.seriesProblem("[]", 200), "");
+  assert.equal(M.seriesProblem("<html>", 404), "");
+  assert.match(M.seriesProblem('{"errorCode":403}', 403), /full access/);
+  assert.match(M.seriesProblem('{"error":"boom"}', 500), /HTTP 500/);
+  assert.match(M.seriesProblem("[]", 502), /HTTP 502/);
+  assert.match(M.seriesProblem("<html>", 200), /HTTP 200/);
+});
+
 test("siteId finds the site by name and refuses an unsafe id", () => {
   const sites = (id) => JSON.stringify({ meta: { rc: "ok" }, data: [{ _id: "aa", name: "x" }, { _id: id, name: "default" }] });
   assert.equal(M.siteId(sites("bb-2"), "default"), "bb-2");

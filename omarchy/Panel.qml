@@ -80,7 +80,7 @@ Panel {
   component Fetcher: Process {
     id: fetcher
     property string reply: ""
-    signal got(string text)
+    signal got(string text, int status)
     signal failed(int code, string message)
     function run(method, path, body) {
       if (running) return
@@ -92,8 +92,8 @@ Panel {
     stdout: StdioCollector { id: out; waitForEnd: true }
     stderr: StdioCollector { id: err; waitForEnd: true }
     onExited: function(code) {
-      if (code === 0) fetcher.got(out.text)
-      else fetcher.failed(code, err.text.trim())
+      if (code === 0) fetcher.got(out.text, parseInt(err.text) || 0)
+      else fetcher.failed(code, err.text.replace(/\n\d{3}$/, "").trim())   // drops the HTTP status
     }
   }
 
@@ -153,10 +153,10 @@ Panel {
     }
     Fetcher {
       id: seriesFetch
-      onGot: function(text) {
+      onGot: function(text, status) {
         var b = Model.parseSeries(text, hist.siteId, hist.job.cutMs)
         if (b && b.length) hist.finish(b, "")
-        else hist.tryReport(Model.isForbidden(text) ? "History needs a key from an admin with full access to Network" : "")
+        else hist.tryReport(Model.seriesProblem(text, status))
       }
       onFailed: function(code, message) { hist.finish(null, message || "Gateway unreachable") }
     }
