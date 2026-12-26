@@ -9,7 +9,7 @@ wrong.
 | Step | By | What it does |
 |---|---|---|
 | `scripts/prepare-release.ps1` | You, locally | Bumps the version in `src-tauri/Cargo.toml` and `Cargo.lock`, dates the changelog heading, runs fmt, clippy and every test |
-| CI (`ci.yml`) | Pull requests and pushes to `main` | The same checks on Linux (widget-core, UI) and Windows (the app, with `--locked`) |
+| CI (`ci.yml`) | Pull requests, pushes to `main`, and weekly | The same checks on Linux (widget-core, UI) and Windows (the app), with `--locked`, plus a check for dependency advisories |
 | Release (`release.yml`) | Pushing a `v*` tag | Refuses a tag that differs from the app version, a missing changelog entry, or a missing signing key. Then builds the installer and the signed update, and opens a **draft** release with the changelog entry as its notes |
 
 Installed copies find updates through `latest.json` on the latest published release
