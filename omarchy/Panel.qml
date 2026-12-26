@@ -35,8 +35,10 @@ Panel {
   property var monthly: null
   property string publicIp: ""
   property var live: []            // {t, rx, tx} samples, at most an hour
-  property var history: []         // rate points for the 24h / 7d windows
+  property var history: []         // gateway averages for the 24h / 7d windows, and to fill 1h
+  property string historyNote: ""  // why history is empty; "" while loading
   property string graphWindow: "5m"
+  readonly property bool usesHistory: graphWindow !== "5m"
   property string problem: "Connecting..."   // empty once data flows
   property double lastOkMs: 0
   property double nowMs: Date.now()
@@ -70,7 +72,7 @@ Panel {
     pollDevice()
     pollMonthly()
     pollIp()
-    if (graphWindow === "24h" || graphWindow === "7d") pollHistory()
+    if (usesHistory) pollHistory()
   }
 
   // ---- fetching ------------------------------------------------------------
@@ -78,7 +80,7 @@ Panel {
   component Fetcher: Process {
     id: fetcher
     property string reply: ""
-    signal got(string text)
+    signal got(string text, int status)
     signal failed(int code, string message)
     function run(method, path, body) {
       if (running) return
@@ -90,8 +92,78 @@ Panel {
     stdout: StdioCollector { id: out; waitForEnd: true }
     stderr: StdioCollector { id: err; waitForEnd: true }
     onExited: function(code) {
-      if (code === 0) fetcher.got(out.text)
-      else fetcher.failed(code, err.text.trim())
+      if (code === 0) fetcher.got(out.text, parseInt(err.text) || 0)
+      else fetcher.failed(code, err.text.replace(/\n\d{3}$/, "").trim())   // drops the HTTP status
+    }
+  }
+
+  // WAN history from the Network 11 statistics engine, falling back to the Network 10
+  // report when that gives no rows (see Model.seriesPath). A request made while one is
+  // under way replaces it, so the reply always belongs to the window asked for last.
+  component HistoryFetcher: Item {
+    id: hist
+    property var job: null
+    property var next: null
+    property string siteId: ""
+    property string reason: ""   // why Network 11 gave nothing, if the report has none too
+    signal got(var job, var buckets)
+    signal failed(var job, string message)
+    signal empty(var job)   // the gateway answered and has no history; failed follows
+
+    readonly property string noHistory: "No history from the gateway yet"
+
+    function run(request) {
+      if (job) { next = request; return }
+      job = request
+      reason = noHistory
+      sitesFetch.run("GET", "/proxy/network/api/self/sites", "")
+    }
+    // True once a newer request has taken over from the current one.
+    function superseded() {
+      if (!next) return false
+      var n = next
+      next = null
+      job = null
+      Qt.callLater(run, n)
+      return true
+    }
+    function finish(buckets, message) {
+      if (superseded()) return
+      var done = job
+      job = null
+      if (buckets && buckets.length) { got(done, buckets); return }
+      if (buckets && message === noHistory) empty(done)
+      failed(done, message)
+    }
+    function tryReport(why) {
+      if (superseded()) return
+      if (why) reason = why
+      reportFetch.run("POST", root.siteBase + "/stat/report/" + job.report + ".site",
+        Model.reportBody(job.startMs, job.endMs))
+    }
+
+    Fetcher {
+      id: sitesFetch
+      onGot: function(text) {
+        hist.siteId = Model.siteId(text, root.site)
+        if (hist.siteId === "") hist.tryReport("The API key cannot see this site's history")
+        else if (!hist.superseded()) seriesFetch.run("GET", Model.seriesPath(hist.siteId, hist.job.period, hist.job.endMs), "")
+      }
+      onFailed: function(code, message) { hist.finish(null, message || "Gateway unreachable") }
+    }
+    Fetcher {
+      id: seriesFetch
+      onGot: function(text, status) {
+        var b = Model.parseSeries(text, hist.siteId, hist.job.cutMs)
+        if (b && b.length) hist.finish(b, "")
+        else hist.tryReport(Model.seriesProblem(text, status))
+      }
+      onFailed: function(code, message) { hist.finish(null, message || "Gateway unreachable") }
+    }
+    Fetcher {
+      id: reportFetch
+      onGot: function(text) { hist.finish(Model.parseReport(text), hist.reason) }
+      onFailed: function(code, message) { hist.finish(null, message || "Gateway unreachable") }
     }
   }
 
@@ -134,15 +206,15 @@ Panel {
   function pollMonthly() {
     var now = Date.now()
     var start = Model.cycleStart(now, billingDay)
-    monthlyFetch.cycleStart = start
-    monthlyFetch.run("POST", siteBase + "/stat/report/daily.site", Model.reportBody(start, now))
+    monthlyFetch.run({ report: "daily", period: Model.cyclePeriod(now, start), startMs: start, endMs: now, cutMs: start })
   }
   function pollHistory() {
     var now = Date.now()
     var week = graphWindow === "7d"
-    historyFetch.bucketS = week ? 3600 : 300
-    historyFetch.run("POST", siteBase + "/stat/report/" + (week ? "hourly" : "5minutes") + ".site",
-      Model.reportBody(now - (week ? 7 * 24 : 24) * 3600 * 1000, now))
+    historyFetch.run({
+      report: week ? "hourly" : "5minutes", period: week ? "WEEK" : "DAY", window: graphWindow,
+      bucketS: week ? 3600 : 300, startMs: now - (week ? 7 * 24 : 24) * 3600 * 1000, endMs: now, cutMs: 0
+    })
   }
   function pollIp() {
     if (ipLookupUrl === "") { publicIp = ""; return }
@@ -170,22 +242,21 @@ Panel {
     onGot: function(text) { var d = Model.parseDevice(text); if (d) root.device = d }
   }
 
-  Fetcher {
+  HistoryFetcher {
     id: monthlyFetch
-    property double cycleStart: 0
-    onGot: function(text) {
-      var b = Model.parseReport(text)
-      if (b) root.monthly = Model.monthlyTotals(b, cycleStart)
-    }
+    onGot: function(job, buckets) { root.monthly = Model.monthlyTotals(buckets, job.startMs) }
+    // A failed request keeps the last total; no history means it no longer holds.
+    onEmpty: function(job) { root.monthly = null }
   }
 
-  Fetcher {
+  HistoryFetcher {
     id: historyFetch
-    property int bucketS: 300
-    onGot: function(text) {
-      var b = Model.parseReport(text)
-      if (b) root.history = Model.bucketRates(b, bucketS, Date.now())
+    onGot: function(job, buckets) {
+      if (job.window !== root.graphWindow) return
+      root.historyNote = ""
+      root.history = Model.bucketRates(buckets, job.bucketS, Date.now())
     }
+    onFailed: function(job, message) { if (job.window === root.graphWindow) root.historyNote = message }
   }
 
   Process {
@@ -219,12 +290,13 @@ Panel {
     running: true
     repeat: true
     triggeredOnStart: true
-    onTriggered: { root.pollMonthly(); root.pollIp(); if (root.graphWindow === "24h" || root.graphWindow === "7d") root.pollHistory() }
+    onTriggered: { root.pollMonthly(); root.pollIp(); if (root.usesHistory) root.pollHistory() }
   }
 
   onGraphWindowChanged: {
     hoverX = -1
-    if (graphWindow === "24h" || graphWindow === "7d") { history = []; pollHistory() }
+    // Not usesHistory: that binding may not have caught up with the change yet.
+    if (graphWindow !== "5m") { history = []; historyNote = ""; pollHistory() }
   }
 
   IpcHandler {
@@ -247,9 +319,11 @@ Panel {
     return 300000
   }
   readonly property var series: {
-    var src = (graphWindow === "24h" || graphWindow === "7d") ? history : live
     var from = nowMs - windowMs
-    return src.filter(function(s) { return s.t >= from })
+    var inWindow = function(s) { return s.t >= from }
+    if (graphWindow === "5m") return live.filter(inWindow)
+    if (graphWindow === "1h") return Model.fillGaps(live.filter(inWindow), history.filter(inWindow), 300000)
+    return history.filter(inWindow)
   }
   readonly property var yAxis: Model.yScale(series)
 
@@ -441,8 +515,10 @@ Panel {
           text: {
             if (root.problem !== "") return root.problem
             var p = root.hoverX >= 0 ? root.nearest(root.hoverX, graphBox.width) : null
-            if (p) return root.fmtTime(p.t) + "   ↓ " + Model.formatRate(p.rx) + "   ↑ " + Model.formatRate(p.tx)
-            return root.series.length ? "Last " + root.graphWindow : "Waiting for data..."
+            if (p) return root.fmtTime(p.t) + "   ↓ " + Model.formatRate(p.rx) + "   ↑ " + Model.formatRate(p.tx) + (p.avg ? "  (5-min avg)" : "")
+            if (root.series.length) return "Last " + root.graphWindow
+            if (root.usesHistory) return root.historyNote || "Loading..."
+            return "Waiting for data..."
           }
         }
 

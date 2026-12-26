@@ -82,6 +82,67 @@ function reportBody(startMs, endMs) {
   return JSON.stringify({ attrs: ["wan-rx_bytes", "wan-tx_bytes", "time"], start: startMs, end: endMs })
 }
 
+// The _id of the named site from self/sites, "" if the key cannot see it. Only an id
+// that is safe to put in a URL as it is.
+function siteId(body, name) {
+  var rows = parseEnvelope(body) || []
+  for (var i = 0; i < rows.length; i++)
+    if (rows[i].name === name && /^[A-Za-z0-9-]+$/.test(String(rows[i]._id))) return String(rows[i]._id)
+  return ""
+}
+
+// WAN traffic from the Network 11 statistics engine, which replaced stat/report (those
+// reports still answer "ok" there, but never have rows). DAY has 5-minute buckets,
+// WEEK hourly and MONTH 8-hour ones over 30 days.
+function seriesPath(id, period, endMs) {
+  return "/proxy/network/v2/api/stats/recent/series?schema=wanBySite&period=" + period
+    + "&end=" + endMs + "&filter=siteId.eq(%27" + id + "%27)&projection=values(rxBytes,txBytes)"
+}
+
+// Hourly buckets while they reach back to the cycle start, then 8-hour ones.
+function cyclePeriod(nowMs, startMs) {
+  return nowMs - startMs < 7 * 24 * 3600 * 1000 ? "WEEK" : "MONTH"
+}
+
+// Buckets as from parseReport. Traffic before fromMs (0 for no limit) is left out: a
+// bucket that spans it is cut there and keeps the matching share of its bytes, as the
+// buckets are aligned to UTC and a billing cycle is not.
+function parseSeries(body, id, fromMs) {
+  var sites
+  try { sites = JSON.parse(String(body || "")) } catch (e) { return null }
+  if (!Array.isArray(sites)) return null
+  var out = []
+  sites.forEach(function(s) {
+    if (!s || s.siteId !== id || !Array.isArray(s.series)) return
+    s.series.forEach(function(b) {
+      var t = num(b.timestamp), d = num(b.duration)
+      if (t === null || d === null) return
+      var from = Math.max(t, fromMs)
+      var share = (t + d - from) / d
+      if (d <= 0 || share <= 0) return
+      out.push({
+        startMs: from,
+        rx: Math.max(0, Math.floor((num(b.rxBytes) || 0) * share)),
+        tx: Math.max(0, Math.floor((num(b.txBytes) || 0) * share))
+      })
+    })
+  })
+  return out.sort(function(a, b) { return a.startMs - b.startMs })
+}
+
+// The statistics engine answers 403 to keys from accounts without full access.
+function isForbidden(body) {
+  try { return JSON.parse(String(body || "")).errorCode === 403 } catch (e) { return false }
+}
+
+// Why a series reply without rows failed, or "" if the gateway just has no history.
+// Network 10 does not have the statistics engine and answers 404.
+function seriesProblem(body, status) {
+  if (isForbidden(body)) return "History needs a key from an admin with full access to Network"
+  if (status === 404 || (status === 200 && parseSeries(body, "", 0))) return ""
+  return "The gateway could not give its history (HTTP " + status + ")"
+}
+
 // Average rate per bucket, stamped at the bucket midpoint. The newest bucket is
 // still filling, so divide by the time it has covered (at least a minute).
 function bucketRates(buckets, bucketS, nowMs) {
@@ -91,6 +152,15 @@ function bucketRates(buckets, bucketS, nowMs) {
     var secs = covered / 1000
     return { t: b.startMs + covered / 2, rx: Math.round(b.rx / secs), tx: Math.round(b.tx / secs) }
   })
+}
+
+// Live samples, with the gateway's averages (marked avg) wherever there is no live
+// sample within half a bucket: before the bar started, or while the PC slept.
+function fillGaps(live, averages, bucketMs) {
+  var fill = averages.filter(function(a) {
+    return !live.some(function(s) { return Math.abs(s.t - a.t) <= bucketMs / 2 })
+  }).map(function(a) { return { t: a.t, rx: a.rx, tx: a.tx, avg: true } })
+  return fill.length ? live.concat(fill).sort(function(a, b) { return a.t - b.t }) : live
 }
 
 // Start of the billing cycle containing nowMs: local midnight on billingDay,
@@ -189,7 +259,8 @@ function monitorName(target) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     parseHealth: parseHealth, parseDevice: parseDevice, parseReport: parseReport,
-    reportBody: reportBody, bucketRates: bucketRates, cycleStart: cycleStart,
+    reportBody: reportBody, siteId: siteId, seriesPath: seriesPath,
+    cyclePeriod: cyclePeriod, parseSeries: parseSeries, isForbidden: isForbidden, seriesProblem: seriesProblem, bucketRates: bucketRates, fillGaps: fillGaps, cycleStart: cycleStart,
     monthlyTotals: monthlyTotals, isCgnat: isCgnat, pushSample: pushSample,
     yScale: yScale, formatRate: formatRate, formatRateShort: formatRateShort,
     formatBytes: formatBytes, formatDuration: formatDuration,

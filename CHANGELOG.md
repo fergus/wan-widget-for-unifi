@@ -3,6 +3,17 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- Fixed on UniFi Network 11: the 24h and 7d graphs were empty and the month's usage
+  showed 0, because Network 11 moved this history to a new place. Network 10 works as
+  before. On Network 11 the API key must belong to an admin with full access to Network.
+- When the gateway has no history, the month shows "-" rather than 0 or an earlier total.
+  The Omarchy popup now says why a graph is empty.
+- The 1h graph is full straight after a restart or sleep: the gateway's 5-minute averages
+  fill the parts the widget was not running for.
+- Omarchy: switching between 24h and 7d while one was loading could show the wrong data.
+
 ## 0.4.0 - 2026-12-18
 
 - Omarchy: a bar plugin for Linux (Omarchy / Quickshell) with the same figures and

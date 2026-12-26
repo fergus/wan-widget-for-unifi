@@ -5,7 +5,7 @@
 //! bucket holds the bytes moved in it, so the rate is bytes over the bucket's length:
 //! an average, which smooths out short peaks the live graph would show.
 
-use crate::unifi::DayBucket;
+use crate::unifi::{DayBucket, Period};
 
 /// Which gateway report backs a history window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,14 @@ impl Scale {
         match self {
             Scale::FiveMinutes => "5minutes",
             Scale::Hourly => "hourly",
+        }
+    }
+
+    /// The same window from the Network 11 statistics engine, with the same buckets.
+    pub fn period(self) -> Period {
+        match self {
+            Scale::FiveMinutes => Period::Day,
+            Scale::Hourly => Period::Week,
         }
     }
 
@@ -137,6 +145,8 @@ mod tests {
         assert_eq!(Scale::for_window("7d"), Some(Scale::Hourly));
         assert_eq!(Scale::for_window("5m"), None);
         assert_eq!(Scale::Hourly.report(), "hourly");
+        assert_eq!(Scale::Hourly.period(), Period::Week);
+        assert_eq!(Scale::FiveMinutes.period(), Period::Day);
         assert_eq!(Scale::FiveMinutes.span_s(), 86_400);
     }
 }

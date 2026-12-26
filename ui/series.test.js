@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pushSample, yScale, formatRate, formatBytes, formatDuration, formatLatency, latencyStats, monitorName, formatPeriod, secondWanLines,
-  trimBefore, visiblePoints, nearestPoint, splitAtGaps, formatClock } from "./series.js";
+  trimBefore, visiblePoints, nearestPoint, splitAtGaps, fillGaps, formatClock } from "./series.js";
 
 test("pushSample caps the buffer and drops the oldest", () => {
   let buf = [];
@@ -135,6 +135,22 @@ test("splitAtGaps breaks the line where data is missing", () => {
   const runs = splitAtGaps(pts(0, 2, 4, 40, 42), 10);
   assert.deepEqual(runs.map((r) => r.map((x) => x.t)), [[0, 2, 4], [40, 42]]);
   assert.deepEqual(splitAtGaps([], 10), []);
+});
+
+test("fillGaps adds averages only where there are no live samples", () => {
+  // Averages every 100; live from 400, with a hole between 500 and 800.
+  const live = pts(400, 450, 500, 800, 850);
+  const got = fillGaps(live, pts(100, 200, 300, 400, 500, 650, 800), 100);
+  assert.deepEqual(got.map((p) => p.t), [100, 200, 300, 400, 450, 500, 650, 800, 850]);
+  assert.deepEqual(got.filter((p) => p.avg).map((p) => p.t), [100, 200, 300, 650]);
+  assert.deepEqual(fillGaps(live, [], 100), live);
+  assert.deepEqual(fillGaps([], pts(1), 100).map((p) => p.t), [1]);
+});
+
+test("splitAtGaps allows the wider spacing of averages", () => {
+  const p = fillGaps(pts(400, 402), pts(100, 200, 300), 100);
+  assert.equal(splitAtGaps(p, 10, 150).length, 1);
+  assert.equal(splitAtGaps(pts(100, 200), 10, 150).length, 2);
 });
 
 test("formatClock adds seconds for short windows and the day for a week", () => {

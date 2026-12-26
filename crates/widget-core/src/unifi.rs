@@ -62,6 +62,33 @@ pub fn daily_report_url(gateway_url: &str, site: &str) -> String {
     format!("{}/stat/report/daily.site", site_base(gateway_url, site))
 }
 
+/// How far back a statistics series reaches, which also sets its bucket length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Period {
+    /// 5-minute buckets.
+    Day,
+    /// Hourly buckets.
+    Week,
+    /// 8-hour buckets, over 30 days.
+    Month,
+}
+
+/// WAN traffic from the Network 11 statistics engine, which replaced `stat/report`.
+/// Those reports still answer "ok" there, but never have any rows. `site_id` is the
+/// site's `_id` (see `parse_site_id`), not its name.
+pub fn stats_series_url(gateway_url: &str, site_id: &str, period: Period, end_ms: i64) -> String {
+    let period = match period {
+        Period::Day => "DAY",
+        Period::Week => "WEEK",
+        Period::Month => "MONTH",
+    };
+    format!(
+        "{}/proxy/network/v2/api/stats/recent/series?schema=wanBySite&period={period}\
+         &end={end_ms}&filter=siteId.eq(%27{site_id}%27)&projection=values(rxBytes,txBytes)",
+        gateway_url.trim_end_matches('/')
+    )
+}
+
 pub fn sysinfo_url(gateway_url: &str, site: &str) -> String {
     format!("{}/stat/sysinfo", site_base(gateway_url, site))
 }
@@ -142,6 +169,23 @@ pub fn parse_sites(body: &str) -> Result<Vec<Site>, ParseError> {
             name: e.name,
         })
         .collect())
+}
+
+#[derive(Deserialize)]
+struct SiteIdEntry {
+    #[serde(rename = "_id")]
+    id: String,
+    name: String,
+}
+
+/// The `_id` of the site called `site`, for `stats_series_url`. None if the key cannot
+/// see that site, or the id is not one that can go in a URL as it is.
+pub fn parse_site_id(body: &str, site: &str) -> Result<Option<String>, ParseError> {
+    Ok(parse_envelope::<SiteIdEntry>(body)?
+        .into_iter()
+        .find(|e| e.name == site)
+        .map(|e| e.id)
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')))
 }
 
 pub fn device_url(gateway_url: &str, site: &str) -> String {
@@ -356,6 +400,58 @@ pub fn parse_daily_report(body: &str) -> Result<Vec<DayBucket>, ParseError> {
     Ok(out)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SiteSeries {
+    site_id: String,
+    series: Vec<SeriesEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeriesEntry {
+    timestamp: i64,
+    duration: i64,
+    #[serde(default)]
+    rx_bytes: Option<f64>,
+    #[serde(default)]
+    tx_bytes: Option<f64>,
+}
+
+/// Reads a `stats_series_url` reply into buckets sorted by start time. With `from_ms`,
+/// traffic before it is left out: a bucket that spans it is cut there and keeps the
+/// matching share of its bytes. Series buckets are aligned to UTC, so a billing cycle
+/// starting at local midnight usually begins part way through one.
+pub fn parse_stats_series(
+    body: &str,
+    site_id: &str,
+    from_ms: Option<i64>,
+) -> Result<Vec<DayBucket>, ParseError> {
+    let sites: Vec<SiteSeries> =
+        serde_json::from_str(body).map_err(|e| ParseError::Json(e.to_string()))?;
+    let mut out: Vec<DayBucket> = sites
+        .into_iter()
+        .filter(|s| s.site_id == site_id)
+        .flat_map(|s| s.series)
+        .filter_map(|e| {
+            let from = from_ms.unwrap_or(e.timestamp).max(e.timestamp);
+            let left = e.timestamp + e.duration - from;
+            if e.duration <= 0 || left <= 0 {
+                return None;
+            }
+            let share = left as f64 / e.duration as f64;
+            let bytes = |v: Option<f64>| (v.unwrap_or(0.0).max(0.0) * share) as u64;
+            Some(DayBucket {
+                start_ms: from,
+                rx_bytes: bytes(e.rx_bytes),
+                tx_bytes: bytes(e.tx_bytes),
+            })
+        })
+        .collect();
+    out.sort_by_key(|b| b.start_ms);
+    Ok(out)
+}
+
 /// JSON body for the POST to `stat/report/daily.site`.
 pub fn daily_report_request(start_ms: i64, end_ms: i64) -> String {
     format!(
@@ -371,6 +467,61 @@ mod tests {
     const DAILY: &str = include_str!("../tests/fixtures/daily_report.json");
     const ERROR: &str = include_str!("../tests/fixtures/error.json");
     const SYSINFO: &str = include_str!("../tests/fixtures/sysinfo.json");
+
+    const SERIES: &str = include_str!("../tests/fixtures/stats_series.json");
+    const SITE_ID: &str = "0199a1b2-0000-7000-8000-000000000001";
+
+    #[test]
+    fn stats_series_keeps_this_site_sorted() {
+        let b = parse_stats_series(SERIES, SITE_ID, None).unwrap();
+        let got: Vec<_> = b
+            .iter()
+            .map(|b| (b.start_ms, b.rx_bytes, b.tx_bytes))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (1797476400000, 3_600_000, 720_000),
+                (1797480000000, 7_200_000, 360_000),
+                (1797483600000, 600_000, 0),
+            ]
+        );
+        assert!(parse_stats_series(r#"{"errorCode":403}"#, SITE_ID, None).is_err());
+        assert_eq!(parse_stats_series("[]", SITE_ID, None), Ok(vec![]));
+    }
+
+    #[test]
+    fn stats_series_splits_the_bucket_a_cycle_starts_in() {
+        // A quarter of the way into the first hour: three quarters of it count.
+        let from = 1797476400000 + 900_000;
+        let b = parse_stats_series(SERIES, SITE_ID, Some(from)).unwrap();
+        assert_eq!(
+            (b[0].start_ms, b[0].rx_bytes, b[0].tx_bytes),
+            (from, 2_700_000, 540_000)
+        );
+        assert_eq!(b.len(), 3);
+        // On a boundary the earlier bucket is dropped and the next one is whole.
+        let b = parse_stats_series(SERIES, SITE_ID, Some(1797480000000)).unwrap();
+        assert_eq!((b.len(), b[0].rx_bytes), (2, 7_200_000));
+    }
+
+    #[test]
+    fn site_id_is_looked_up_by_name() {
+        let body = r#"{"meta":{"rc":"ok"},"data":[{"_id":"aa-1","name":"x7"},{"_id":"bb-2","name":"default","desc":"Default"}]}"#;
+        assert_eq!(parse_site_id(body, "default"), Ok(Some("bb-2".into())));
+        assert_eq!(parse_site_id(body, "other"), Ok(None));
+        let odd = r#"{"meta":{"rc":"ok"},"data":[{"_id":"a')&x=","name":"default"}]}"#;
+        assert_eq!(parse_site_id(odd, "default"), Ok(None));
+    }
+
+    #[test]
+    fn stats_series_url_names_period_site_and_end() {
+        assert_eq!(
+            stats_series_url("https://192.168.1.1/", "bb-2", Period::Week, 1000),
+            "https://192.168.1.1/proxy/network/v2/api/stats/recent/series?schema=wanBySite\
+             &period=WEEK&end=1000&filter=siteId.eq(%27bb-2%27)&projection=values(rxBytes,txBytes)"
+        );
+    }
 
     #[test]
     fn sysinfo_reports_the_controller_timezone() {
