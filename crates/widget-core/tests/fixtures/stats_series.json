@@ -1,0 +1,10 @@
+[
+ {"siteId": "0199a1b2-0000-7000-8000-000000000002", "series": [
+  {"timestamp": 1797476400000, "duration": 3600000, "rxBytes": 999.0, "txBytes": 999.0}
+ ]},
+ {"siteId": "0199a1b2-0000-7000-8000-000000000001", "series": [
+  {"timestamp": 1797480000000, "duration": 3600000, "rxBytes": 7200000.5, "txBytes": 360000.0},
+  {"timestamp": 1797476400000, "duration": 3600000, "rxBytes": 3600000.0, "txBytes": 720000.0},
+  {"timestamp": 1797483600000, "duration": 600000, "rxBytes": 600000.0}
+ ]}
+]

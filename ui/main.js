@@ -1,7 +1,7 @@
 import {
   pushSample, yScale, formatRate, formatBytes, formatDuration, formatLatency,
   latencyStats, monitorName, formatPeriod, secondWanLines,
-  trimBefore, visiblePoints, nearestPoint, splitAtGaps, formatClock,
+  trimBefore, visiblePoints, nearestPoint, splitAtGaps, fillGaps, formatClock,
 } from "./series.js";
 import { applyTheme } from "./theme.js";
 
@@ -10,14 +10,17 @@ const MAX_POINTS = 150; // latency readings kept for the tooltip: 5 minutes at 2
 const LIVE_KEEP_MS = 3600_000;
 const LIVE_MAX = 4000;
 // Graph windows. Live ones draw the samples the widget collects; history ones come from
-// the gateway's 5-minute and hourly reports (averages), refreshed every 5 minutes.
+// the gateway's 5-minute and hourly reports (averages), refreshed every 5 minutes. `fill`
+// names the history window whose averages stand in where a live one has no samples.
 const VIEWS = {
   "5m": { span: 5 * 60_000, gap: 30_000 },
-  "1h": { span: 3600_000, gap: 30_000 },
+  "1h": { span: 3600_000, gap: 30_000, fill: "24h" },
   "24h": { span: 86_400_000, gap: 15 * 60_000, history: "5-min avg" },
   "7d": { span: 7 * 86_400_000, gap: 3 * 3600_000, history: "hourly avg" },
 };
 const HISTORY_EVERY_MS = 5 * 60_000;
+const FILL_BUCKET_MS = 5 * 60_000; // bucket length of the history that `fill` uses
+const FILL_GAP_MS = 8 * 60_000;
 const $ = (id) => document.getElementById(id);
 const canvas = $("graph");
 const ctx = canvas.getContext("2d");
@@ -74,7 +77,9 @@ let hoverX = null;
 function viewData() {
   const v = VIEWS[view];
   const end = Date.now();
-  const source = v.history ? (history[view] && history[view].points) || [] : samples;
+  const averages = (name) => (history[name] && history[name].points) || [];
+  let source = v.history ? averages(view) : samples;
+  if (v.fill) source = fillGaps(samples, visiblePoints(averages(v.fill), end, v.span), FILL_BUCKET_MS);
   return { v, end, points: visiblePoints(source, end, v.span) };
 }
 
@@ -108,7 +113,7 @@ function draw() {
   for (const [key, color] of [["rx", "--down"], ["tx", "--up"]]) {
     ctx.strokeStyle = css(color);
     ctx.lineWidth = 1.5;
-    for (const run of splitAtGaps(points, v.gap)) {
+    for (const run of splitAtGaps(points, v.gap, v.fill ? FILL_GAP_MS : v.gap)) {
       if (run.length < 2) continue;
       // Curves through the midpoints between samples: smoother, and never overshoots a peak.
       const pts = run.map((s) => [x(s.t), y(s[key])]);
@@ -165,7 +170,7 @@ function draw() {
   describeGraph(points, v, topLabel);
 }
 
-const WINDOW_NAMES = { "5m": "last 5 minutes, live", "1h": "last hour, live", "24h": "last 24 hours, 5-minute averages", "7d": "last 7 days, hourly averages" };
+const WINDOW_NAMES = { "5m": "last 5 minutes, live", "1h": "last hour, live, with 5-minute averages where the widget was not running", "24h": "last 24 hours, 5-minute averages", "7d": "last 7 days, hourly averages" };
 
 /** The graph's accessible name: the window and the highest and latest rates in it. */
 function describeGraph(points, v, topLabel) {
@@ -189,7 +194,7 @@ function showReadout(p, v) {
   let text = "";
   if (p) {
     text = formatClock(p.t, v.span) + "  \u2193 " + formatRate(p.rx) + "  \u2191 " + formatRate(p.tx);
-    if (v.history) text += "  (" + v.history + ")";
+    if (v.history || p.avg) text += "  (" + (v.history || VIEWS[v.fill].history) + ")";
   } else if (v.history) {
     const hist = history[view];
     if (!hist) text = "Loading...";
@@ -203,8 +208,8 @@ function showReadout(p, v) {
 /** Fetches the gateway history for the selected window if it is missing or old. */
 function refreshHistory(force) {
   const v = VIEWS[view];
-  if (!v.history || !tauri || !tauri.core) return;
-  const name = view;
+  const name = v.history ? view : v.fill;
+  if (!name || !tauri || !tauri.core) return;
   const hist = history[name];
   if (!force && hist && Date.now() - hist.at < HISTORY_EVERY_MS) return;
   if (hist && hist.loading) return;
@@ -336,7 +341,14 @@ function onAway(isAway) {
   showUptime();
 }
 
-function onMonthly({ rx, tx }) {
+/** `usage` is null when the gateway has no history, which also clears an older total. */
+function onMonthly(usage) {
+  if (!usage) {
+    $("month").textContent = "-";
+    setDetail("month", "");
+    return;
+  }
+  const { rx, tx } = usage;
   $("month").textContent = formatBytes(rx + tx);
   setDetail("month", "\u2193 " + formatBytes(rx) + "  /  \u2191 " + formatBytes(tx));
 }
@@ -386,7 +398,7 @@ canvas.addEventListener("blur", () => {
 });
 // History windows refresh while shown; live ones redraw on every sample anyway.
 setInterval(() => {
-  if (VIEWS[view].history) {
+  if (VIEWS[view].history || VIEWS[view].fill) {
     refreshHistory(false);
     draw();
   }

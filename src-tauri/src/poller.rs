@@ -237,28 +237,97 @@ async fn fetch_report(
     unifi::parse_daily_report(&text).map_err(|e| errors::parse(&e))
 }
 
+/// WAN traffic from the Network 11 statistics engine. Network 10 and older answer 404.
+async fn fetch_series(
+    c: &reqwest::Client,
+    s: &Settings,
+    key: &str,
+    period: unifi::Period,
+    from_ms: Option<i64>,
+    end_ms: i64,
+) -> Result<Vec<unifi::DayBucket>, Failure> {
+    let sites = get_text(c, &unifi::sites_url(&s.gateway_url), Some(key)).await?;
+    let id = unifi::parse_site_id(&sites, &s.site)
+        .map_err(|e| Failure::other(errors::parse(&e)))?
+        .ok_or_else(|| Failure::other("The API key cannot see this site's history".into()))?;
+    let resp = c
+        .get(unifi::stats_series_url(&s.gateway_url, &id, period, end_ms))
+        .header("X-API-KEY", key)
+        .send()
+        .await
+        .map_err(|e| errors::send_failure(&e, Peer::Gateway))?;
+    let code = resp.status();
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| errors::send_failure(&e, Peer::Gateway))?;
+    match code.as_u16() {
+        404 => Ok(vec![]),
+        // The key itself works, or the sites request would have failed.
+        403 => Err(Failure::other(errors::HISTORY_NOT_ALLOWED.into())),
+        _ if !code.is_success() => Err(Failure::other(errors::status(code, Peer::Gateway, &text))),
+        _ => unifi::parse_stats_series(&text, &id, from_ms)
+            .map_err(|e| Failure::other(errors::parse(&e))),
+    }
+}
+
+/// WAN traffic from Network 11, falling back to the Network 10 report at `report_url`
+/// when that gives no rows. If neither has any, the result is Network 11's: its reason
+/// for refusing, or empty.
+async fn fetch_buckets(
+    c: &reqwest::Client,
+    s: &Settings,
+    key: &str,
+    (period, from_ms): (unifi::Period, Option<i64>),
+    report_url: String,
+    (start_ms, end_ms): (i64, i64),
+) -> Result<Vec<unifi::DayBucket>, String> {
+    let series = fetch_series(c, s, key, period, from_ms, end_ms).await;
+    match &series {
+        Ok(b) if !b.is_empty() => return series.map_err(String::from),
+        // No answer at all: the report would only wait for a second timeout.
+        Err(e) if e.unreachable => return series.map_err(String::from),
+        _ => {}
+    }
+    let report = fetch_report(c, report_url, key, start_ms, end_ms).await?;
+    if report.is_empty() {
+        return series.map_err(String::from);
+    }
+    Ok(report)
+}
+
+/// The cycle's total, or None when the gateway has no history: nothing recorded is not
+/// the same as nothing used, so it must not show as 0.
+fn monthly_from(buckets: &[unifi::DayBucket], start: chrono::DateTime<Utc>) -> Option<Monthly> {
+    if buckets.is_empty() {
+        return None;
+    }
+    let t = usage::monthly_totals(buckets, start);
+    Some(Monthly {
+        rx: t.rx_bytes,
+        tx: t.tx_bytes,
+    })
+}
+
 async fn fetch_monthly(
     c: &reqwest::Client,
     s: &Settings,
     key: &str,
     tz: widget_core::Tz,
-) -> Result<Monthly, String> {
+) -> Result<Option<Monthly>, String> {
     let now = Utc::now();
     let start = usage::cycle_start(now, s.billing_day, tz);
-    let url = unifi::daily_report_url(&s.gateway_url, &s.site);
-    let buckets = fetch_report(
+    let (start_ms, now_ms) = (start.timestamp_millis(), now.timestamp_millis());
+    let buckets = fetch_buckets(
         c,
-        url,
+        s,
         key,
-        start.timestamp_millis(),
-        now.timestamp_millis(),
+        (usage::cycle_period(now, start), Some(start_ms)),
+        unifi::daily_report_url(&s.gateway_url, &s.site),
+        (start_ms, now_ms),
     )
     .await?;
-    let t = usage::monthly_totals(&buckets, start);
-    Ok(Monthly {
-        rx: t.rx_bytes,
-        tx: t.tx_bytes,
-    })
+    Ok(monthly_from(&buckets, start))
 }
 
 /// One point of the graph's history: average bytes per second over a gateway bucket.
@@ -288,7 +357,8 @@ pub async fn history(
     let c = client(&s, pin_path, false)?;
     let now = Utc::now().timestamp_millis();
     let url = unifi::history_report_url(&s.gateway_url, &s.site, scale);
-    let buckets = fetch_report(&c, url, &key, now - scale.span_s() * 1000, now).await?;
+    let span = (now - scale.span_s() * 1000, now);
+    let buckets = fetch_buckets(&c, &s, &key, (scale.period(), None), url, span).await?;
     Ok(widget_core::history::bucket_rates(&buckets, scale, now)
         .into_iter()
         .map(|p| HistoryPoint {
@@ -630,9 +700,16 @@ pub async fn run(app: AppHandle) {
             };
             match result {
                 Ok(m) => {
-                    monthly_due = std::time::Instant::now() + MONTHLY_EVERY;
+                    let wait = if m.is_some() {
+                        MONTHLY_EVERY
+                    } else {
+                        log::warn!("monthly usage: the gateway has no usage history");
+                        MONTHLY_RETRY
+                    };
+                    monthly_due = std::time::Instant::now() + wait;
+                    // None also replaces an earlier total, which no longer holds.
                     if let Ok(mut g) = latest.monthly.lock() {
-                        *g = Some(m.clone());
+                        *g = m.clone();
                     }
                     let _ = app.emit("monthly-usage", m);
                 }
@@ -705,8 +782,10 @@ pub async fn run(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{backoff_ms, should_go_away};
+    use super::{backoff_ms, monthly_from, should_go_away};
+    use chrono::DateTime;
     use std::net::IpAddr;
+    use widget_core::unifi::DayBucket;
 
     fn ip(s: &str) -> Option<IpAddr> {
         Some(s.parse().unwrap())
@@ -728,6 +807,21 @@ mod tests {
     fn away_when_the_gateway_never_answered_this_run() {
         assert!(should_go_away(3, None, ip("10.0.0.5")));
         assert!(!should_go_away(2, None, ip("10.0.0.5")));
+    }
+
+    #[test]
+    fn no_history_has_no_monthly_total_but_an_idle_month_is_zero() {
+        let start = DateTime::from_timestamp_millis(1_000).unwrap();
+        let bucket = |rx_bytes, tx_bytes| DayBucket {
+            start_ms: 1_000,
+            rx_bytes,
+            tx_bytes,
+        };
+        assert!(monthly_from(&[], start).is_none());
+        let m = monthly_from(&[bucket(0, 0)], start).unwrap();
+        assert_eq!((m.rx, m.tx), (0, 0));
+        let m = monthly_from(&[bucket(5, 2), bucket(1, 1)], start).unwrap();
+        assert_eq!((m.rx, m.tx), (6, 3));
     }
 
     #[test]

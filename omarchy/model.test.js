@@ -44,6 +44,62 @@ test("parseReport sorts buckets and bucketRates divides the newest by time cover
   assert.deepEqual(r[1], { t: 330000, rx: 500, tx: 0 }); // 60 s covered
 });
 
+const SITE_ID = "0199a1b2-0000-7000-8000-000000000001";
+
+test("parseSeries keeps this site, sorted, and splits the bucket a cycle starts in", () => {
+  const all = M.parseSeries(fixture("stats_series.json"), SITE_ID, 0);
+  assert.deepEqual(all, [
+    { startMs: 1797476400000, rx: 3600000, tx: 720000 },
+    { startMs: 1797480000000, rx: 7200000, tx: 360000 },
+    { startMs: 1797483600000, rx: 600000, tx: 0 },
+  ]);
+  const from = 1797476400000 + 900000;
+  const cut = M.parseSeries(fixture("stats_series.json"), SITE_ID, from);
+  assert.deepEqual(cut[0], { startMs: from, rx: 2700000, tx: 540000 });
+  assert.equal(cut.length, 3);
+  assert.equal(M.parseSeries(fixture("stats_series.json"), SITE_ID, 1797480000000).length, 2);
+});
+
+test("parseSeries tells a refusal from an empty history", () => {
+  const refused = '{"errorCode":403,"message":"No permission"}';
+  assert.equal(M.parseSeries(refused, SITE_ID, 0), null);
+  assert.ok(M.isForbidden(refused));
+  assert.ok(!M.isForbidden("[]"));
+  assert.ok(!M.isForbidden("<html>"));
+  assert.deepEqual(M.parseSeries("[]", SITE_ID, 0), []);
+});
+
+test("seriesProblem tells a failed request from an empty history", () => {
+  assert.equal(M.seriesProblem("[]", 200), "");
+  assert.equal(M.seriesProblem("<html>", 404), "");
+  assert.match(M.seriesProblem('{"errorCode":403}', 403), /full access/);
+  assert.match(M.seriesProblem('{"error":"boom"}', 500), /HTTP 500/);
+  assert.match(M.seriesProblem("[]", 502), /HTTP 502/);
+  assert.match(M.seriesProblem("<html>", 200), /HTTP 200/);
+});
+
+test("siteId finds the site by name and refuses an unsafe id", () => {
+  const sites = (id) => JSON.stringify({ meta: { rc: "ok" }, data: [{ _id: "aa", name: "x" }, { _id: id, name: "default" }] });
+  assert.equal(M.siteId(sites("bb-2"), "default"), "bb-2");
+  assert.equal(M.siteId(sites("bb-2"), "other"), "");
+  assert.equal(M.siteId(sites("a')&x="), "default"), "");
+  assert.ok(M.seriesPath("bb-2", "DAY", 1000).includes("period=DAY&end=1000&filter=siteId.eq(%27bb-2%27)"));
+});
+
+test("cyclePeriod uses hourly buckets while they cover the cycle", () => {
+  const h = 3600000;
+  assert.equal(M.cyclePeriod(167 * h, 0), "WEEK");
+  assert.equal(M.cyclePeriod(168 * h, 0), "MONTH");
+});
+
+test("fillGaps adds averages only where there are no live samples", () => {
+  const pts = (...ts) => ts.map((t) => ({ t, rx: 1, tx: 1 }));
+  const got = M.fillGaps(pts(400, 450, 500, 800), pts(100, 300, 400, 650, 800), 100);
+  assert.deepEqual(got.map((p) => p.t), [100, 300, 400, 450, 500, 650, 800]);
+  assert.deepEqual(got.filter((p) => p.avg).map((p) => p.t), [100, 300, 650]);
+  assert.equal(M.fillGaps(pts(1), [], 100).length, 1);
+});
+
 test("cycleStart clamps the billing day and rolls back before it", () => {
   const feb = new Date(2026, 1, 15, 12).getTime();
   assert.equal(M.cycleStart(feb, 31), new Date(2026, 0, 31).getTime());

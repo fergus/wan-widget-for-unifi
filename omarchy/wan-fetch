@@ -6,6 +6,7 @@
 #   wan-fetch forget                      # drop every pinned certificate
 #   wan-fetch setkey                      # save the API key read from stdin
 #
+# The HTTP status goes to stderr, after any curl error.
 # Exit codes: 10 no API key, 11 certificate unreadable, 13 gateway URL not https.
 #
 # The API key is read from $WAN_WIDGET_KEY_FILE (default
@@ -82,7 +83,8 @@ if [[ ! -s $pin_file ]]; then
   mv -f "$tmp" "$pin_file"
 fi
 
-args=(--silent --show-error --max-time 10 --insecure --pinnedpubkey "$(<"$pin_file")" -X "$method")
+args=(--silent --show-error --max-time 10 --insecure --pinnedpubkey "$(<"$pin_file")" -X "$method"
+  --write-out '%{stderr}%{http_code}')
 if [[ -n $body ]]; then
   args+=(-H 'Content-Type: application/json' --data-binary "$body")
 fi

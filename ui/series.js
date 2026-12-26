@@ -133,12 +133,31 @@ export function nearestPoint(points, t) {
   return prev && t - prev.t < points[lo].t - t ? prev : points[lo];
 }
 
-/** Splits points into runs wherever two neighbours are more than `maxGap` ms apart. */
-export function splitAtGaps(points, maxGap) {
+/**
+ * Live samples, with the gateway's averages (marked `avg`) wherever there is no live
+ * sample within half a bucket: before the widget started, or while the PC slept.
+ * Both inputs and the result are sorted by `t`.
+ */
+export function fillGaps(live, averages, bucketMs) {
+  const fill = averages
+    .filter((a) => {
+      const near = nearestPoint(live, a.t);
+      return !near || Math.abs(near.t - a.t) > bucketMs / 2;
+    })
+    .map((a) => ({ ...a, avg: true }));
+  return fill.length ? live.concat(fill).sort((a, b) => a.t - b.t) : live;
+}
+
+/**
+ * Splits points into runs wherever two neighbours are more than `maxGap` ms apart, or
+ * `avgGap` when either is one of the averages from `fillGaps`.
+ */
+export function splitAtGaps(points, maxGap, avgGap = maxGap) {
   const runs = [];
   let run = [];
   for (const p of points) {
-    if (run.length && p.t - run[run.length - 1].t > maxGap) {
+    const prev = run[run.length - 1];
+    if (prev && p.t - prev.t > (p.avg || prev.avg ? avgGap : maxGap)) {
       runs.push(run);
       run = [];
     }

@@ -7,7 +7,7 @@
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 
-use crate::unifi::DayBucket;
+use crate::unifi::{DayBucket, Period};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Totals {
@@ -53,6 +53,17 @@ pub fn cycle_start(now: DateTime<Utc>, billing_day: u32, tz: Tz) -> DateTime<Utc
     }
     let (py, pm) = if m == 1 { (y - 1, 12) } else { (y, m - 1) };
     local_midnight(tz, py, pm, billing_day)
+}
+
+/// Which statistics series covers a cycle that began at `start`: hourly buckets while
+/// they reach back that far, as they split at local midnight more exactly, then 8-hour
+/// ones. Those cover 30 days, so the last day of a 31-day cycle misses its first hours.
+pub fn cycle_period(now: DateTime<Utc>, start: DateTime<Utc>) -> Period {
+    if now - start < chrono::Duration::days(7) {
+        Period::Week
+    } else {
+        Period::Month
+    }
 }
 
 pub fn monthly_totals(buckets: &[DayBucket], start: DateTime<Utc>) -> Totals {
@@ -134,6 +145,16 @@ mod tests {
         ];
         let t = monthly_totals(&buckets, start);
         assert_eq!((t.rx_bytes, t.tx_bytes, t.total()), (12, 3, 15));
+    }
+
+    #[test]
+    fn hourly_buckets_are_used_while_they_cover_the_cycle() {
+        let start = utc(2026, 11, 30, 13);
+        let after = |h| cycle_period(start + chrono::Duration::hours(h), start);
+        assert_eq!(after(1), Period::Week);
+        assert_eq!(after(7 * 24 - 1), Period::Week);
+        assert_eq!(after(7 * 24), Period::Month);
+        assert_eq!(after(30 * 24), Period::Month);
     }
 
     #[test]
