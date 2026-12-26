@@ -108,11 +108,14 @@ Panel {
     property string reason: ""   // why Network 11 gave nothing, if the report has none too
     signal got(var job, var buckets)
     signal failed(var job, string message)
+    signal empty(var job)   // the gateway answered and has no history; failed follows
+
+    readonly property string noHistory: "No history from the gateway yet"
 
     function run(request) {
       if (job) { next = request; return }
       job = request
-      reason = "No history from the gateway yet"
+      reason = noHistory
       sitesFetch.run("GET", "/proxy/network/api/self/sites", "")
     }
     // True once a newer request has taken over from the current one.
@@ -128,8 +131,9 @@ Panel {
       if (superseded()) return
       var done = job
       job = null
-      if (buckets && buckets.length) got(done, buckets)
-      else failed(done, message)
+      if (buckets && buckets.length) { got(done, buckets); return }
+      if (buckets && message === noHistory) empty(done)
+      failed(done, message)
     }
     function tryReport(why) {
       if (superseded()) return
@@ -241,6 +245,8 @@ Panel {
   HistoryFetcher {
     id: monthlyFetch
     onGot: function(job, buckets) { root.monthly = Model.monthlyTotals(buckets, job.startMs) }
+    // A failed request keeps the last total; no history means it no longer holds.
+    onEmpty: function(job) { root.monthly = null }
   }
 
   HistoryFetcher {

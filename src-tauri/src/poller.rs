@@ -296,12 +296,25 @@ async fn fetch_buckets(
     Ok(report)
 }
 
+/// The cycle's total, or None when the gateway has no history: nothing recorded is not
+/// the same as nothing used, so it must not show as 0.
+fn monthly_from(buckets: &[unifi::DayBucket], start: chrono::DateTime<Utc>) -> Option<Monthly> {
+    if buckets.is_empty() {
+        return None;
+    }
+    let t = usage::monthly_totals(buckets, start);
+    Some(Monthly {
+        rx: t.rx_bytes,
+        tx: t.tx_bytes,
+    })
+}
+
 async fn fetch_monthly(
     c: &reqwest::Client,
     s: &Settings,
     key: &str,
     tz: widget_core::Tz,
-) -> Result<Monthly, String> {
+) -> Result<Option<Monthly>, String> {
     let now = Utc::now();
     let start = usage::cycle_start(now, s.billing_day, tz);
     let (start_ms, now_ms) = (start.timestamp_millis(), now.timestamp_millis());
@@ -314,15 +327,7 @@ async fn fetch_monthly(
         (start_ms, now_ms),
     )
     .await?;
-    // Nothing recorded is not the same as nothing used, so do not show 0.
-    if buckets.is_empty() {
-        return Err("the gateway has no usage history".into());
-    }
-    let t = usage::monthly_totals(&buckets, start);
-    Ok(Monthly {
-        rx: t.rx_bytes,
-        tx: t.tx_bytes,
-    })
+    Ok(monthly_from(&buckets, start))
 }
 
 /// One point of the graph's history: average bytes per second over a gateway bucket.
@@ -695,9 +700,16 @@ pub async fn run(app: AppHandle) {
             };
             match result {
                 Ok(m) => {
-                    monthly_due = std::time::Instant::now() + MONTHLY_EVERY;
+                    let wait = if m.is_some() {
+                        MONTHLY_EVERY
+                    } else {
+                        log::warn!("monthly usage: the gateway has no usage history");
+                        MONTHLY_RETRY
+                    };
+                    monthly_due = std::time::Instant::now() + wait;
+                    // None also replaces an earlier total, which no longer holds.
                     if let Ok(mut g) = latest.monthly.lock() {
-                        *g = Some(m.clone());
+                        *g = m.clone();
                     }
                     let _ = app.emit("monthly-usage", m);
                 }
@@ -770,8 +782,10 @@ pub async fn run(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{backoff_ms, should_go_away};
+    use super::{backoff_ms, monthly_from, should_go_away};
+    use chrono::DateTime;
     use std::net::IpAddr;
+    use widget_core::unifi::DayBucket;
 
     fn ip(s: &str) -> Option<IpAddr> {
         Some(s.parse().unwrap())
@@ -793,6 +807,21 @@ mod tests {
     fn away_when_the_gateway_never_answered_this_run() {
         assert!(should_go_away(3, None, ip("10.0.0.5")));
         assert!(!should_go_away(2, None, ip("10.0.0.5")));
+    }
+
+    #[test]
+    fn no_history_has_no_monthly_total_but_an_idle_month_is_zero() {
+        let start = DateTime::from_timestamp_millis(1_000).unwrap();
+        let bucket = |rx_bytes, tx_bytes| DayBucket {
+            start_ms: 1_000,
+            rx_bytes,
+            tx_bytes,
+        };
+        assert!(monthly_from(&[], start).is_none());
+        let m = monthly_from(&[bucket(0, 0)], start).unwrap();
+        assert_eq!((m.rx, m.tx), (0, 0));
+        let m = monthly_from(&[bucket(5, 2), bucket(1, 1)], start).unwrap();
+        assert_eq!((m.rx, m.tx), (6, 3));
     }
 
     #[test]

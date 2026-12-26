@@ -341,7 +341,14 @@ function onAway(isAway) {
   showUptime();
 }
 
-function onMonthly({ rx, tx }) {
+/** `usage` is null when the gateway has no history, which also clears an older total. */
+function onMonthly(usage) {
+  if (!usage) {
+    $("month").textContent = "-";
+    setDetail("month", "");
+    return;
+  }
+  const { rx, tx } = usage;
   $("month").textContent = formatBytes(rx + tx);
   setDetail("month", "\u2193 " + formatBytes(rx) + "  /  \u2191 " + formatBytes(tx));
 }
