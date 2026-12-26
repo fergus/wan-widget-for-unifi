@@ -3,7 +3,7 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.1 - 2026-12-26
 
 - Fixed on UniFi Network 11: the 24h and 7d graphs were empty and the month's usage
   showed 0, because Network 11 moved this history to a new place. Network 10 works as
@@ -14,7 +14,7 @@ All notable changes to WAN Widget for UniFi. Versions follow
   fill the parts the widget was not running for.
 - Omarchy: switching between 24h and 7d while one was loading could show the wrong data.
 
-## 0.4.0 - 2026-12-18
+### Also included: 0.4.0 (2026-12-18, not published)
 
 - Omarchy: a bar plugin for Linux (Omarchy / Quickshell) with the same figures and
   graph in the Omarchy theme: live rates in the bar, and a popup with the 5m, 1h, 24h
