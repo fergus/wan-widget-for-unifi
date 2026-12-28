@@ -2,8 +2,8 @@ name: Release
 
 # Push a tag like v0.1.0 to build the installer and open a draft release for it.
 # The tag must match the version in src-tauri/Cargo.toml.
-# Needs the TAURI_SIGNING_PRIVATE_KEY repository secret: the updater key that signs
-# the update, matching the pubkey in tauri.conf.json.
+# Needs the TAURI_SIGNING_PRIVATE_KEY secret in the "release" environment: the updater
+# key that signs the update, matching the pubkey in tauri.conf.json.
 on:
   push:
     tags: ["v*"]
@@ -20,6 +20,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -62,7 +63,7 @@ jobs:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           if (-not $env:KEY) {
-            Write-Error "Add the TAURI_SIGNING_PRIVATE_KEY secret (Settings > Secrets and variables > Actions)"
+            Write-Error "Add the TAURI_SIGNING_PRIVATE_KEY secret (Settings > Environments > release)"
             exit 1
           }
 
