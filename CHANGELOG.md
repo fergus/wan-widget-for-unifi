@@ -3,7 +3,7 @@
 All notable changes to WAN Widget for UniFi. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.2 - 2026-12-28
 
 - Fixed the 1h and 24h graphs sometimes starting with no history, or "History
   unavailable: state not managed", for the first 5 minutes after the widget starts.
