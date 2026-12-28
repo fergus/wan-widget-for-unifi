@@ -205,6 +205,10 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        // Registered here, not in setup: the windows' pages can call commands before setup
+        // has finished, and a command whose state is missing fails.
+        .manage(Arc::new(poller::Latest::default()))
+        .manage(updater::Pending::default())
         .invoke_handler(tauri::generate_handler![
             has_api_key,
             set_api_key,
@@ -250,8 +254,6 @@ fn main() {
                 main.show()?;
             }
             tray::build(app.handle())?;
-            app.manage(Arc::new(poller::Latest::default()));
-            app.manage(updater::Pending::default());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(poller::run(handle.clone()));
             tauri::async_runtime::spawn(updater::run(handle));

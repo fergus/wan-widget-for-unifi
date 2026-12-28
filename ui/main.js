@@ -19,6 +19,8 @@ const VIEWS = {
   "7d": { span: 7 * 86_400_000, gap: 3 * 3600_000, history: "hourly avg" },
 };
 const HISTORY_EVERY_MS = 5 * 60_000;
+// After a failure. Under the 60 s refresh timer, so the timer's next tick or two retries.
+const HISTORY_RETRY_MS = 30_000;
 const FILL_BUCKET_MS = 5 * 60_000; // bucket length of the history that `fill` uses
 const FILL_GAP_MS = 8 * 60_000;
 const $ = (id) => document.getElementById(id);
@@ -211,7 +213,7 @@ function refreshHistory(force) {
   const name = v.history ? view : v.fill;
   if (!name || !tauri || !tauri.core) return;
   const hist = history[name];
-  if (!force && hist && Date.now() - hist.at < HISTORY_EVERY_MS) return;
+  if (!force && hist && Date.now() - hist.at < (hist.error ? HISTORY_RETRY_MS : HISTORY_EVERY_MS)) return;
   if (hist && hist.loading) return;
   history[name] = { points: hist ? hist.points : [], at: hist ? hist.at : 0, loading: true };
   tauri.core
