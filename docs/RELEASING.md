@@ -18,10 +18,14 @@ publish the draft.
 
 ## One-time setup
 
-- The `TAURI_SIGNING_PRIVATE_KEY` repository secret holds the updater's private key. Its
-  public half is the `pubkey` in `src-tauri/tauri.conf.json`. Losing the private key
-  means installed copies can never verify another update, so keep a backup outside
-  GitHub.
+- The `TAURI_SIGNING_PRIVATE_KEY` secret in the `release` environment holds the updater's
+  private key. Its public half is the `pubkey` in `src-tauri/tauri.conf.json`. Losing the
+  private key means installed copies can never verify another update, so keep a backup
+  outside GitHub.
+- The `release` environment (Settings > Environments) allows only `v*` tags and has you as
+  a required reviewer, with **Prevent self-review** off so you can approve your own
+  releases. Do not also keep the key as a repository secret: a workflow on any branch
+  could read it there.
 
 ## Choosing the version
 
@@ -109,7 +113,9 @@ tag that has been pushed.
 
 ### 7. Publish the draft
 
-The Release workflow opens a draft release. Before publishing, check it has:
+The Release workflow waits for your approval before it can read the signing key. Check
+the tag is the merge commit you meant, then approve the run on the Actions page. It then
+opens a draft release. Before publishing, check it has:
 
 - the notes from `CHANGELOG.md`,
 - the `-setup.exe` installer and its `.sig`,
