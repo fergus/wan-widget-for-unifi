@@ -1,0 +1,6 @@
+# Used by check.sh: Rust plus the MinGW tools that clippy needs for the Windows app.
+FROM docker.io/library/rust:slim
+RUN rustup component add rustfmt clippy \
+    && rustup target add x86_64-pc-windows-gnu \
+    && apt-get update -qq \
+    && apt-get install -y -qq mingw-w64 nasm perl >/dev/null
