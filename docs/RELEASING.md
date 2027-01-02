@@ -8,7 +8,7 @@ wrong.
 
 | Step | By | What it does |
 |---|---|---|
-| `scripts/prepare-release.ps1` | You, locally | Bumps the version in `src-tauri/Cargo.toml` and `Cargo.lock`, dates the changelog heading, runs fmt, clippy and every test |
+| `scripts/prepare-release.mjs` | You, locally | Bumps the version in `src-tauri/Cargo.toml` and `Cargo.lock`, dates the changelog heading, runs fmt, clippy and the tests (on Linux through `scripts/check.sh`, which leaves the app's own tests to CI) |
 | CI (`ci.yml`) | Pull requests, pushes to `main`, and weekly | The same checks on Linux (widget-core, UI) and Windows (the app), with `--locked`, plus a check for dependency advisories |
 | Release (`release.yml`) | Pushing a `v*` tag | Refuses a tag that differs from the app version, a missing changelog entry, or a missing signing key. Then builds the installer and the signed update, and opens a **draft** release with the changelog entry as its notes |
 
@@ -42,7 +42,7 @@ the latest release.
 ```powershell
 git switch main; git pull
 git switch -c release-0.3.0
-.\scripts\prepare-release.ps1 0.3.0
+node scripts/prepare-release.mjs 0.3.0
 ```
 
 The script stops if you are on `main`, the tree is dirty, there is no `Unreleased`

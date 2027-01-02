@@ -34,7 +34,7 @@ jobs:
           }
 
       # The changelog entry becomes the release notes, so a release without one is refused.
-      # scripts/prepare-release.ps1 writes the dated heading this looks for.
+      # scripts/prepare-release.mjs writes the dated heading this looks for.
       - name: Read the changelog entry for this version
         shell: pwsh
         run: |

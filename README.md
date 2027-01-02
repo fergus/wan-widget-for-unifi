@@ -289,7 +289,7 @@ cargo tauri dev                        # run from source
 cargo tauri build                      # NSIS installer in target\release\bundle\nsis
 ```
 
-Releases are prepared with `scripts/prepare-release.ps1` and published by pushing a
+Releases are prepared with `scripts/prepare-release.mjs` and published by pushing a
 `v*` tag, which builds the installer and opens a draft GitHub release. The steps are in
 [docs/RELEASING.md](docs/RELEASING.md).
 
