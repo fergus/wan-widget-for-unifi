@@ -203,6 +203,8 @@ impl ServerCertVerifier for PinVerifier {
 /// the public CA roots. Handshake signatures are still verified. `record` saves the pin
 /// of a host seen for the first time.
 pub fn tls_config(path: PathBuf, record: bool) -> Result<ClientConfig, Error> {
+    // Deprecated only for lacking post-quantum key exchange; aws-lc-rs would add a native build.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let verifier = PinVerifier {
         path,
